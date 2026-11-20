@@ -1,0 +1,71 @@
+name: CI
+
+# Run on pushes to main and on pull requests (not both for the same commit on a PR branch).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The jobs only read the repository; give the token no more than that.
+permissions:
+  contents: read
+
+# A newer push to the same branch supersedes a run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to full commit hashes (the comment names the release) so a moved tag
+# cannot change what runs. Dependabot (.github/dependabot.yml) proposes updates.
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  cpu-reference:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The comparison only needs node itself (it imports src/sm83/cpu.js), not npm packages.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      # The first step downloads the SingleStepTests SM83 data (~170 MB) into tools/sm83-tests/.
+      - run: npm run check:cpu
+      - run: npm run check:roms
+
+  e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+
+  assembler-reference:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      # Ubuntu's rgbds package is too old for the 1.0 syntax the trainer follows, so use the release binary.
+      - run: |
+          curl -fsSL -o rgbds.tar.xz https://github.com/gbdev/rgbds/releases/download/v1.0.4/rgbds-linux-x86_64.tar.xz
+          mkdir rgbds-bin
+          tar -xJf rgbds.tar.xz -C rgbds-bin
+          sudo install rgbds-bin/rgbasm rgbds-bin/rgblink /usr/local/bin/
+      - run: npm ci
+      - run: npm run check:assembler

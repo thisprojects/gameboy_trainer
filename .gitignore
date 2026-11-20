@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+tools/cases.json
+__pycache__/
+playwright-report/
+test-results/
+tools/sm83-tests/
+tools/test-roms/
+coverage-e2e/
