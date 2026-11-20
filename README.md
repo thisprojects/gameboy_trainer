@@ -22,7 +22,7 @@ npm run dev        # http://localhost:5173
 | `npm run dev` | Start the dev server. |
 | `npm test` | Unit and component tests (Vitest) with coverage thresholds. |
 | `npm run lint` | ESLint. |
-| `npm run e2e` | Browser tests (Playwright). Builds the app and serves it on port 4173. Runs Playwright's own headless Chromium (not your installed Chrome). First time on a machine: `npx playwright install chromium`. |
+| `npm run e2e` | Browser tests (Playwright). Run it from this folder (the one with `package.json`). Builds the app and serves it on port 4174, and stops with a message if that port is busy. Runs Playwright's own headless Chromium (not your installed Chrome). First time on a machine: `npx playwright install chromium`. |
 | `npm run e2e:coverage` | The same browser tests with Chromium's JavaScript coverage recorded, then a per-file line coverage report for `src/` (details in `docs/REVIEW.md`). |
 | `npm run build` | Production build into `dist/`. |
 | `npm run check:assembler` | Compare our assembler's bytes with RGBDS (`rgbasm` and `rgblink`, install with `brew install rgbds`). |

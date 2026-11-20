@@ -12,16 +12,18 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: 'http://localhost:4174',
     browserName: 'chromium',
     headless: true,
     trace: 'retain-on-failure',
   },
-  // test the production build, not the dev server
+  // Test the production build, not the dev server. This project has its own port (the Z80 trainer uses 4173) and never
+  // reuses a server that is already running: that could be the other trainer, or an old build, and the tests would
+  // then silently run against the wrong app. With --strictPort a busy port stops the run with a clear message.
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    command: 'npm run build && npm run preview -- --port 4174 --strictPort',
+    url: 'http://localhost:4174',
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 })
