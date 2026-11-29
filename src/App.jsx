@@ -13,7 +13,7 @@ import OutputPanel from './components/OutputPanel.jsx'
 import CheatSheet from './components/CheatSheet.jsx'
 import SandboxPane from './components/SandboxPane.jsx'
 
-export default function App() {
+export default function App({ onHome }) {
   const [tab, setTab] = useTab()
   const [showCheatSheet, setShowCheatSheet] = useState(false)
   const { done, markDone } = useProgress()
@@ -86,6 +86,7 @@ export default function App() {
   return (
     <div className="flex h-dvh flex-col" onKeyDownCapture={onKeyDownCapture}>
       <NavBar
+        onHome={onHome}
         tab={tab}
         onTabChange={changeTab}
         items={learning ? lessons : challenges}

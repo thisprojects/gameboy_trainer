@@ -4,10 +4,21 @@ const TAB_LABELS = { learn: 'Learn', challenges: 'Challenges', sandbox: 'Sandbox
 
 export default function NavBar({
   tab = 'challenges', onTabChange, items, selectedId, onSelect, done, onRun, onReset,
-  showCheatSheet = false, onToggleCheatSheet,
+  showCheatSheet = false, onToggleCheatSheet, onHome,
 }) {
   return (
     <nav className="relative z-40 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-slate-700 bg-slate-900 px-2 py-2 sm:gap-x-4 sm:px-4">
+      {onHome && (
+        <button
+          type="button"
+          onClick={onHome}
+          aria-label="All trainers"
+          title="All trainers"
+          className="cursor-pointer rounded border border-slate-600 px-2 py-1 text-sm text-slate-200 hover:bg-slate-800"
+        >
+          ← Home
+        </button>
+      )}
       <h1 className="whitespace-nowrap text-base font-bold tracking-tight text-emerald-400 sm:text-lg">Game Boy Trainer</h1>
       {onTabChange && (
         <div role="tablist" aria-label="Section" className="flex overflow-hidden rounded border border-slate-600 text-xs sm:text-sm">
