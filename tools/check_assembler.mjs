@@ -14,9 +14,11 @@ import { assemble, CODE_START } from '../src/sm83/assembler.js'
 import { IO } from '../src/sm83/registers.js'
 import { buildRom } from '../src/sm83/rom.js'
 
-if (spawnSync('rgbasm', ['--version']).error) {
-  console.error('rgbasm is not installed (try `brew install rgbds`).')
-  process.exit(2)
+for (const tool of ['rgbasm', 'rgblink', 'rgbfix']) {
+  if (spawnSync(tool, ['--version']).error) {
+    console.error(`${tool} is not installed (try \`brew install rgbds\`).`)
+    process.exit(2)
+  }
 }
 
 // What the trainer predefines (RGBDS's hardware.inc names, with their real capitalisation) and where it

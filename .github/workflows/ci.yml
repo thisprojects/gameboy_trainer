@@ -66,6 +66,6 @@ jobs:
           curl -fsSL -o rgbds.tar.xz https://github.com/gbdev/rgbds/releases/download/v1.0.4/rgbds-linux-x86_64.tar.xz
           mkdir rgbds-bin
           tar -xJf rgbds.tar.xz -C rgbds-bin
-          sudo install rgbds-bin/rgbasm rgbds-bin/rgblink /usr/local/bin/
+          sudo install rgbds-bin/rgbasm rgbds-bin/rgblink rgbds-bin/rgbfix /usr/local/bin/
       - run: npm ci
       - run: npm run check:assembler
