@@ -304,7 +304,7 @@ export default [
         LD C,L
         HALT`,
       },
-      { type: 'tip', text: 'Changing `B` changes `BC` and vice versa: they are the same storage. There is no `LD BC,HL`, so copy a pair as two 8-bit loads.' },
+      { type: 'tip', text: 'Changing `B` changes `BC` and vice versa: they are the same storage. You cannot copy one of these pairs straight into another (there is no `LD HL,BC` or `LD BC,HL`), so use two 8-bit loads: `LD H,B` and `LD L,C` copy BC into HL.' },
     ],
     task: ['Registers BC and DE hold 16-bit numbers.', 'Put BC + DE + 1000 into register HL. The total fits in 16 bits.'],
     starterCode: startWith('BC and DE contain 16-bit numbers'),
@@ -414,12 +414,15 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'Binary-coded decimal keeps one decimal digit in each half of a byte. `DAA` repairs the result of adding two of them.',
     content: [
-      { type: 'text', text: 'Scores, clocks and money are decimal. In binary-coded decimal (BCD) each nibble (4 bits) holds one digit 0-9, so 47 is stored as the byte `$47`. Plain `ADD` knows nothing about this: `$19 + $28` gives `$41`, not `$47`. `DAA` ("decimal adjust accumulator") straight after the `ADD` (or `SUB`) fixes the answer up.' },
+      { type: 'text', text: 'Scores, clocks and money are shown to people in decimal. To print an ordinary binary number the program first has to work out its digits, which is slow on a processor with no divide instruction. Binary-coded decimal (BCD) avoids that: each half of a byte (4 bits, called a nibble) holds one digit from 0 to 9, so the digits are always ready to read.' },
+      { type: 'text', text: 'Hex is the handy way to write a BCD byte, because each hex digit is one nibble. The number 47 in BCD is the byte `$47` (`0100 0111`: a 4, then a 7). It is not the ordinary binary number 47.' },
+      { type: 'text', text: 'The catch is that `ADD` does not know about BCD. It adds in binary, where a nibble counts up to 15 before it carries, not 9. So 19 + 28, written `$19 + $28`, gives `$41`, which reads as 41. The right answer is 47.' },
+      { type: 'text', text: 'That is the point of `DAA` ("decimal adjust accumulator"): it corrects A so that it is valid BCD again. It adds 6 to a nibble that went past 9 or carried, skipping the six values (10 to 15) that decimal does not use. Here 9 + 8 = 17 carried out of the low nibble, so `DAA` adds 6 and `$41` becomes `$47`. Use it straight after `ADD` or `SUB`; it works only on A.' },
       {
         type: 'code',
-        code: `        LD A,$19        ; the number 19 in BCD
-        ADD A,$28       ; binary result $41
-        DAA             ; adjusted to $47, which is 47 in BCD
+        code: `        LD A,$19        ; BCD 19
+        ADD A,$28       ; A = $41: wrong in decimal
+        DAA             ; A = $47: BCD 47, correct
         HALT`,
       },
       { type: 'tip', text: 'DAA also sets the Carry flag when the decimal result passes 99, so you can chain it across bytes with `ADC` just like binary arithmetic.' },
