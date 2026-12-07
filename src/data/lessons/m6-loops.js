@@ -235,4 +235,106 @@ ${PUTC}`,
     ),
     tests: [{ name: 'four-row triangle', expect: { output: '*\n**\n***\n****' } }],
   },
+  {
+    id: 'flag-rules',
+    title: 'Which instructions set flags',
+    module: 'Loops',
+    intro: 'A conditional jump acts on the last instruction that changed the flag, which is not always the last instruction.',
+    content: [
+      { type: 'text', text: 'Not every instruction touches the flags. Knowing which do is what lets a loop test the right thing. (One unusual form of `LD`, `LD HL,SP+e` on the cheat sheet, is an exception to the first row.) The common ones:' },
+      {
+        type: 'table',
+        head: ['Instruction', 'Zero flag', 'Carry flag'],
+        rows: [
+          ['LD', 'unchanged', 'unchanged'],
+          ['INC r, DEC r (one byte)', 'set by the result', 'unchanged'],
+          ['INC rr, DEC rr (a pair)', 'unchanged', 'unchanged'],
+          ['ADD HL,rr', 'unchanged', 'set by the result'],
+          ['ADD A, SUB, CP', 'set by the result', 'set by the result'],
+          ['AND, OR, XOR', 'set by the result', 'cleared'],
+        ],
+      },
+      { type: 'text', text: 'The third row is a trap. `DEC BC` sets no flags, so `DEC BC` followed by `JR NZ` does not test BC at all. To ask whether a pair is zero, combine its two halves: `LD A,B` then `OR C` gives zero only when every bit of both is zero. This lets a loop run more than 255 times:' },
+      {
+        type: 'code',
+        code: `        LD HL,0
+        LD BC,300       ; more than one byte can count
+loop:   INC HL
+        DEC BC          ; sets no flags
+        LD A,B
+        OR C            ; zero only when B and C are both zero
+        JR NZ,loop
+        HALT            ; HL = 300`,
+      },
+      { type: 'tip', text: 'The test uses A, so keep anything you need from A somewhere else.' },
+    ],
+    task: ['HL holds the address of a block in work RAM and BC its length, from 1 upwards. The length can be more than 255.', 'Set every byte of the block to 255. Do not write past the end.'],
+    starterCode: startWith('HL contains an address, BC contains a length'),
+    hints: hints(
+      ['Store, move HL on, count BC down, and then you need your own test for BC being zero.', 'LD A,B then OR C sets the Zero flag only when BC is 0.'],
+      'A loop that stores 255 and counts BC down, with the two-byte zero test.',
+      `loop:   LD [HL],255
+        INC HL
+        DEC BC          ; sets no flags
+        LD A,B
+        OR C            ; is BC zero?
+        JR NZ,loop
+        HALT`,
+    ),
+    tests: [
+      { name: 'one byte', setup: { registers: { HL: 0xc100, BC: 1 }, memory: { 0xc101: [0] } }, expect: { memory: { 0xc100: [255, 0] } } },
+      { name: '256 bytes', setup: { registers: { HL: 0xc100, BC: 256 }, memory: { 0xc200: [0] } }, expect: { memory: { 0xc100: Array(256).fill(255).concat(0) } } },
+      { name: '600 bytes', setup: { registers: { HL: 0xc100, BC: 600 }, memory: { 0xc358: [0] } }, expect: { memory: { 0xc100: Array(600).fill(255).concat(0) } } },
+    ],
+  },
+  {
+    id: 'shift-multiply',
+    title: 'Multiplying with shift and add',
+    module: 'Loops',
+    intro: 'Repeated addition can take 255 passes. Working through the bits of one number takes eight.',
+    content: [
+      { type: 'text', text: 'Long multiplication in binary is easy, because each digit of the multiplier is 0 or 1. Start with a total of 0. For each bit of the multiplier, top bit first: double the total, then add the other number if the bit is 1. `ADD HL,HL` doubles the total, and `SLA A` pushes the next bit of A into Carry:' },
+      {
+        type: 'code',
+        code: `        LD A,23         ; the multiplier
+        LD DE,19        ; the other number, as 16 bits
+        LD HL,0         ; the total
+        LD B,8          ; one pass for each bit
+step:   ADD HL,HL       ; total = total * 2
+        SLA A           ; next bit of A into Carry
+        JR NC,skip      ; a 0 bit adds nothing
+        ADD HL,DE
+skip:   DEC B
+        JR NZ,step
+        HALT            ; HL = 23 * 19 = 437`,
+      },
+      { type: 'text', text: '`RLA` is a close relative of `SLA A`: it shifts A left too, but brings the old Carry in at the bottom instead of a 0. That is how a bit leaving one register can enter another.' },
+      { type: 'tip', text: 'When one number is fixed you need no loop at all. Times 10 is: double, double, add the original, double.' },
+    ],
+    task: ['Register A holds a number from 0 to 255.', 'Leave A multiplied by 100 in HL.'],
+    starterCode: startWith('A contains a number'),
+    hints: hints(
+      ['The answer needs 16 bits, so build it in HL, and add 16-bit pairs to it.', 'Either use the eight-pass loop, with A as the multiplier, 100 in DE and HL starting at 0. Or follow the bits of 100, which is 1100100 in binary: start with A in both HL and DE (widened with a 0 high byte), then for each bit after the first ADD HL,HL, and ADD HL,DE too if the bit is 1.'],
+      'Follow the bits of 100 after the first one: 1, 0, 0, 1, 0, 0.',
+      `        LD L,A
+        LD H,0          ; HL = A (the top bit of 100)
+        LD E,A
+        LD D,0          ; DE = A
+        ADD HL,HL
+        ADD HL,DE       ; x3
+        ADD HL,HL       ; x6
+        ADD HL,HL       ; x12
+        ADD HL,HL
+        ADD HL,DE       ; x25
+        ADD HL,HL       ; x50
+        ADD HL,HL       ; x100
+        HALT`,
+    ),
+    tests: [
+      { name: '0', setup: { registers: { A: 0, HL: 0xa9a9 } }, expect: { registers: { HL: 0 } } },
+      { name: '1', setup: { registers: { A: 1, HL: 0xa9a9, DE: 0xa9a9 } }, expect: { registers: { HL: 100 } } },
+      { name: '37', setup: { registers: { A: 37 } }, expect: { registers: { HL: 3700 } } },
+      { name: '255', setup: { registers: { A: 255 } }, expect: { registers: { HL: 25500 } } },
+    ],
+  },
 ]

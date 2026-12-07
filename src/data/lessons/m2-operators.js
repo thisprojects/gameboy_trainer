@@ -155,7 +155,7 @@ export default [
         SRL A           ; 10
         HALT`,
       },
-      { type: 'text', text: 'Because every shift is a doubling, a multiply by 2, 4, 8 and so on is just that many shifts. Any other multiply needs a loop, which you will meet later.' },
+      { type: 'text', text: 'Because every shift is a doubling, a multiply by 2, 4, 8 and so on is just that many shifts. Other multiplications mix shifting with adding, which you will meet later.' },
       { type: 'tip', text: 'A shift that pushes a 1 out of the top (or bottom) leaves it in the Carry flag. You will use that in the next lessons.' },
     ],
     task: ['Register A holds a number from 0 to 31.', 'Put A divided by 4 (rounded down) into register B.', 'Then multiply A by 8, leaving the answer in A.'],

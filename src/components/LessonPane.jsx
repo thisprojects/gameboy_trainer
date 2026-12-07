@@ -1,17 +1,12 @@
 import HintList from './Hint.jsx'
 import ConsolePorts from './ConsolePorts.jsx'
+import CodeBlock from './CodeBlock.jsx'
 
 // `text` with `backticks` shows the quoted part as code.
 function Inline({ text }) {
   return text.split('`').map((part, i) => (i % 2 ? (
     <code key={i} className="rounded bg-slate-800 px-1 font-mono text-[0.85em] text-emerald-300">{part}</code>
   ) : part))
-}
-
-function Code({ children }) {
-  return (
-    <pre className="overflow-x-auto rounded bg-slate-950 p-2 font-mono text-xs leading-relaxed text-slate-200">{children}</pre>
-  )
 }
 
 function Block({ block }) {
@@ -27,7 +22,7 @@ function Block({ block }) {
     case 'code':
       return (
         <figure className="space-y-1">
-          <Code>{block.code}</Code>
+          <CodeBlock code={block.code} />
           {block.prints !== undefined && (
             <figcaption className="text-xs text-slate-400">Prints: <code className="font-mono text-slate-200">{JSON.stringify(block.prints).slice(1, -1) || '(nothing)'}</code></figcaption>
           )}
@@ -38,9 +33,9 @@ function Block({ block }) {
       return (
         <div className="space-y-1">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">In a high-level language</div>
-          <Code>{block.high}</Code>
+          <CodeBlock code={block.high} />
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">In assembly</div>
-          <Code>{block.asm}</Code>
+          <CodeBlock code={block.asm} />
         </div>
       )
     case 'table':

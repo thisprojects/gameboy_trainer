@@ -1215,6 +1215,265 @@ leave:  LDH A,[rLY]
       { name: '30 frames pass', expect: { registers: { B: 1 }, minFrames: 29, maxFrames: 31 } },
     ],
   },
+  {
+    id: 'xor-checksum',
+    title: 'Has It Changed?',
+    difficulty: 'intermediate',
+    category: 'memory',
+    description: 'A checksum boils a block of bytes down to a single byte, so a program can tell later whether the block has changed.',
+    task: ['HL holds the address of a block and B its length, from 1 to 255.', 'Leave in A the exclusive OR of all the bytes in the block.'],
+    explanation: 'If any one byte of the block changes, the result changes too.',
+    starterCode: '        ; HL = block, B = length\n\n        HALT\n',
+    uses: ['masks', 'array-loop', 'dec-jr'],
+    hints: [
+      { title: 'Hint 1', body: 'Keep a running value in A, starting at 0.' },
+      { title: 'Hint 2', body: 'XOR works on a byte in memory too: XOR [HL].' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'XOR each byte into A.',
+        code: `        XOR A           ; start from 0
+next:   XOR [HL]
+        INC HL
+        DEC B
+        JR NZ,next
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: 'five bytes', setup: { registers: { A: 0xa9, HL: 0xc100, B: 5 }, memory: { 0xc100: [23, 4, 91, 17, 60] } }, expect: { registers: { A: 101 } } },
+      { name: 'one byte', setup: { registers: { HL: 0xc100, B: 1 }, memory: { 0xc100: [200, 99] } }, expect: { registers: { A: 200 } } },
+      { name: 'pairs cancel', setup: { registers: { HL: 0xc200, B: 4 }, memory: { 0xc200: [7, 7, 255, 255, 3] } }, expect: { registers: { A: 0 } } },
+    ],
+  },
+  {
+    id: 'digit-value',
+    title: 'Is That a Digit?',
+    difficulty: 'intermediate',
+    category: 'subroutines',
+    description: 'Typed text arrives as characters. Before doing sums with it, a program must turn digit characters into numbers and reject everything else.',
+    task: ['Complete the subroutine to_digit. It is given a character in A.', 'For a digit, 0 to 9, return its value in A with the Carry flag clear.', 'For anything else, return with the Carry flag set. A may then hold anything.', 'Leave the main program as it is: it puts 1 in B when Carry is set.'],
+    explanation: 'The character for a digit is not the number it stands for. A flag is a convenient way for a subroutine to say that its input was no good.',
+    starterCode: `        CALL to_digit
+        LD B,0          ; LD leaves the flags alone
+        JR NC,done
+        LD B,1          ; carry was set: not a digit
+done:   HALT
+to_digit:
+        ; your code here
+        RET
+`,
+    uses: ['carry-errors', 'ranges', 'subroutine'],
+    hints: [
+      { title: 'Hint 1', body: "The digit characters are in a row, starting at '0'. Subtracting '0' turns them into 0 to 9." },
+      { title: 'Hint 2', body: "A character below '0' wraps round to a large number, so a single test can reject everything that is not a digit." },
+      { title: 'Hint 3', body: 'CP 10 sets Carry for a good value, which is the wrong way round. CCF flips it.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: "Subtract '0', compare with 10, then flip the answer.",
+        code: `        CALL to_digit
+        LD B,0
+        JR NC,done
+        LD B,1
+done:   HALT
+
+to_digit:
+        SUB '0'         ; '0' to '9' become 0 to 9
+        CP 10           ; carry set for 0 to 9 only (below '0' wrapped round)
+        CCF             ; ...so flip it
+        RET
+`,
+      },
+    ],
+    tests: [
+      { name: "'7'", setup: { registers: { A: 55, B: 9 } }, expect: { registers: { A: 7, B: 0 } } },
+      { name: "'0'", setup: { registers: { A: 48 } }, expect: { registers: { A: 0, B: 0 } } },
+      { name: "'9'", setup: { registers: { A: 57 } }, expect: { registers: { A: 9, B: 0 } } },
+      { name: "'/' is just below", setup: { registers: { A: 47 } }, expect: { registers: { B: 1 } } },
+      { name: "':' is just above", setup: { registers: { A: 58 } }, expect: { registers: { B: 1 } } },
+      { name: "'x'", setup: { registers: { A: 120 } }, expect: { registers: { B: 1 } } },
+    ],
+  },
+  {
+    id: 'divide-16',
+    title: 'Long Division',
+    difficulty: 'advanced',
+    category: 'arithmetic',
+    description: 'Divide a 16-bit number by an 8-bit one.',
+    task: ['HL holds a number and C a divisor from 1 to 255.', 'Leave the whole-number answer in HL and the remainder in A.'],
+    explanation: 'The Game Boy has no divide instruction. The answer can need all sixteen bits.',
+    starterCode: '        ; HL = number, C = divisor\n\n        HALT\n',
+    uses: ['shift-multiply', 'while-loops'],
+    hints: [
+      { title: 'Hint 1', body: 'Subtracting the divisor over and over and counting works. A much faster way is long division in binary, one bit at a time, sixteen times.' },
+      { title: 'Hint 2', body: 'ADD HL,HL pushes the top bit of HL into Carry, and RLA takes it into the remainder in A. The empty bottom bit of HL is where the next bit of the answer goes.' },
+      { title: 'Hint 3', body: 'If the remainder passed 255 (Carry set after RLA) or is at least C, take C away and set the bottom bit with INC L.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'Sixteen steps of binary long division. The answer builds up in HL as the number is shifted out of it.',
+        code: `        XOR A           ; the remainder
+        LD B,16         ; one step for each bit
+step:   ADD HL,HL       ; top bit of the number into carry...
+        RLA             ; ...and into the remainder
+        JR C,take       ; past 255: the divisor fits
+        CP C
+        JR C,next       ; too small: this answer bit is 0
+take:   SUB C
+        INC L           ; this answer bit is 1
+next:   DEC B
+        JR NZ,step
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: '1000 / 7', setup: { registers: { A: 0xa9, HL: 1000, C: 7 } }, expect: { registers: { HL: 142, A: 6 } } },
+      { name: '65535 / 255', setup: { registers: { HL: 65535, C: 255 } }, expect: { registers: { HL: 257, A: 0 } } },
+      { name: 'smaller than the divisor', setup: { registers: { HL: 5, C: 9 } }, expect: { registers: { HL: 0, A: 5 } } },
+      { name: '65000 / 254', setup: { registers: { HL: 65000, C: 254 } }, expect: { registers: { HL: 255, A: 230 } } },
+      { name: '999 / 200', setup: { registers: { HL: 999, C: 200 } }, expect: { registers: { HL: 4, A: 199 } } },
+      { name: '40000 / 4', setup: { registers: { HL: 40000, C: 4 } }, expect: { registers: { HL: 10000, A: 0 } } },
+    ],
+  },
+  {
+    id: 'add-unique',
+    title: 'No Duplicates',
+    difficulty: 'advanced',
+    category: 'memory',
+    description: 'Keep a list in which every value appears only once.',
+    task: ['The byte at $C100 is the length of a list, and the entries start at $C101. The list holds at most 8.', 'If the value in A is not in the list, add it to the end and update the length.', 'Put 1 in B if the value is new but the list is full. Otherwise put 0 in B.'],
+    explanation: 'A list that grows needs both a length and a limit, and an empty list is worth thinking about on its own.',
+    starterCode: '        ; A = value, length at $C100, entries from $C101\n\n        HALT\n',
+    uses: ['search', 'guard-loops'],
+    hints: [
+      { title: 'Hint 1', body: 'Search the list first, and only add if the value is missing.' },
+      { title: 'Hint 2', body: 'A counting loop entered with a count of 0 runs 256 times, so skip the search when the list is empty.' },
+      { title: 'Hint 3', body: 'The first free slot is at $C101 plus the length. Check the length against 8 before you write there.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'Search unless empty, then check for room and append.',
+        code: `        LD E,A          ; keep the value
+        LD HL,$C100
+        LD A,[HL+]      ; the length
+        OR A
+        JR Z,append     ; empty: nothing to search
+        LD B,A
+look:   LD A,[HL+]
+        CP E
+        JR Z,there      ; already in the list
+        DEC B
+        JR NZ,look
+append: LD A,[$C100]
+        CP 8
+        JR NC,full
+        LD C,A
+        LD B,0
+        LD HL,$C101
+        ADD HL,BC       ; the first free slot
+        LD [HL],E
+        LD HL,$C100
+        INC [HL]        ; one more entry
+there:  LD B,0
+        HALT
+full:   LD B,1
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: 'new value, with the same byte left just past the list', setup: { registers: { A: 7 }, memory: { 0xc100: [2, 4, 9, 7, 0] } }, expect: { registers: { B: 0 }, memory: { 0xc100: [3, 4, 9, 7, 0] } } },
+      { name: 'first entry', setup: { registers: { A: 5, B: 0xc0 }, memory: { 0xc100: [0, 0, 0] } }, expect: { registers: { B: 0 }, memory: { 0xc100: [1, 5, 0] } } },
+      { name: 'empty list with an old value left behind', setup: { registers: { A: 5 }, memory: { 0xc100: [0, 5, 0] } }, expect: { registers: { B: 0 }, memory: { 0xc100: [1, 5, 0] } } },
+      { name: 'new value', setup: { registers: { A: 7 }, memory: { 0xc100: [2, 4, 9, 0, 0] } }, expect: { registers: { B: 0 }, memory: { 0xc100: [3, 4, 9, 7, 0] } } },
+      { name: 'already there, at the front', setup: { registers: { A: 4, B: 9 }, memory: { 0xc100: [2, 4, 9, 0] } }, expect: { registers: { B: 0 }, memory: { 0xc100: [2, 4, 9, 0] } } },
+      { name: 'already there', setup: { registers: { A: 9, B: 9 }, memory: { 0xc100: [2, 4, 9, 0] } }, expect: { registers: { B: 0 }, memory: { 0xc100: [2, 4, 9, 0] } } },
+      { name: 'full', setup: { registers: { A: 20 }, memory: { 0xc100: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } }, expect: { registers: { B: 1 }, memory: { 0xc100: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } } },
+      { name: 'full, but already there', setup: { registers: { A: 8, B: 9 }, memory: { 0xc100: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } }, expect: { registers: { B: 0 }, memory: { 0xc100: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } } },
+    ],
+  },
+  {
+    id: 'bcd-add',
+    title: 'The High Score',
+    difficulty: 'advanced',
+    category: 'arithmetic',
+    description: 'Game scores are often kept as decimal digits, two to a byte, so they can be shown without any division.',
+    task: ['HL and DE each hold the address of a decimal number stored two digits per byte, lowest byte first. B holds the number of bytes.', 'Add the number at DE to the number at HL, leaving the result at HL. Do not change the number at DE.'],
+    explanation: '1234 is stored as the bytes $34 and $12. A carry out of the last byte is thrown away.',
+    starterCode: '        ; HL = total, DE = amount to add, B = bytes\n\n        HALT\n',
+    uses: ['bcd', 'carry', 'array-loop', 'flag-rules'],
+    hints: [
+      { title: 'Hint 1', body: 'Add one byte at a time, lowest first, taking the carry with you.' },
+      { title: 'Hint 2', body: 'ADC A,[HL] adds the carry too, and DAA turns the result back into two decimal digits.' },
+      { title: 'Hint 3', body: 'Clear the carry once, before the loop. INC of a pair and DEC B leave it alone.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'ADC then DAA for each byte, with the carry passed along.',
+        code: `        OR A            ; clear carry before the first byte
+next:   LD A,[DE]
+        ADC A,[HL]
+        DAA
+        LD [HL+],A
+        INC DE          ; neither INC DE nor DEC B touches the carry
+        DEC B
+        JR NZ,next
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: '089995 + 001238', setup: { registers: { F: 0x10, HL: 0xc100, DE: 0xc200, B: 3 }, memory: { 0xc100: [0x95, 0x99, 0x08, 0], 0xc200: [0x38, 0x12, 0] } }, expect: { memory: { 0xc100: [0x33, 0x12, 0x09, 0], 0xc200: [0x38, 0x12, 0] } } },
+      { name: 'one byte', setup: { registers: { HL: 0xc100, DE: 0xc200, B: 1 }, memory: { 0xc100: [0x15, 0x77], 0xc200: [0x27, 0x13] } }, expect: { memory: { 0xc100: [0x42, 0x77] } } },
+      { name: 'carry all the way up', setup: { registers: { HL: 0xc100, DE: 0xc200, B: 3 }, memory: { 0xc100: [0x99, 0x99, 0], 0xc200: [0x01, 0, 0] } }, expect: { memory: { 0xc100: [0, 0, 1] } } },
+    ],
+  },
+  {
+    id: 'bug-days',
+    title: 'Bug Hunt: Days in the Month',
+    difficulty: 'intermediate',
+    category: 'memory',
+    description: 'This program should look up the number of days in a month, in a year that is not a leap year. It gives wrong answers.',
+    task: ['A holds a month number from 1 (January) to 12 (December).', 'Fix the program so that A ends up holding the number of days in that month.'],
+    explanation: 'A wrong answer from a table can come from the code that reads it or from the table itself. Try every month before you believe a fix.',
+    starterCode: `        ; A = month number, 1 to 12
+        LD HL,days
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        LD A,[HL]       ; A = days in that month
+        HALT
+days:   DB 31,28,31,30,31,30    ; January to June
+        DB 31,31,31,31,30,31    ; July to December
+        DB 0
+`,
+    uses: ['lookup-tables', 'debugging'],
+    hints: [
+      { title: 'Hint 1', body: 'Work out by hand which byte is read when A is 1.' },
+      { title: 'Hint 2', body: 'Fixing the code may not be enough. Compare each entry in the table with a calendar.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'Month 1 is at offset 0, so subtract 1. September also needs to be 30.',
+        code: `        DEC A           ; month 1 is the first entry, at offset 0
+        LD HL,days
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        LD A,[HL]
+        HALT
+days:   DB 31,28,31,30,31,30
+        DB 31,31,30,31,30,31    ; September has 30
+`,
+      },
+    ],
+    tests: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].map((days, i) => (
+      { name: `month ${i + 1}`, setup: { registers: { A: i + 1, D: 0x5a } }, expect: { registers: { A: days } } }
+    )),
+  },
 ]
 
 export default challenges

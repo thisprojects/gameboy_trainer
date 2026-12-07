@@ -40,6 +40,20 @@ export function runProgram(source, setup = {}, maxSteps) {
 
 const normalise = (s) => s.replace(/\s+$/, '')
 
+const LIST_BYTES = 16 // longer memory checks report only the first wrong byte
+const LIST_CHARS = 200 // longer output is reported as the part around the first difference
+
+function outputFailure(expected, actual) {
+  if (Math.max(expected.length, actual.length) <= LIST_CHARS) return { what: 'output', expected, actual }
+  const want = normalise(expected)
+  const got = normalise(actual)
+  let at = 0
+  while (at < want.length && want[at] === got[at]) at++
+  const from = Math.max(0, at - 20)
+  const part = (s) => `${from > 0 ? '…' : ''}${s.slice(from, from + 60)}${s.length > from + 60 ? '…' : ''} (${s.length} characters)`
+  return { what: `output (first difference at character ${at + 1})`, expected: part(want), actual: part(got) }
+}
+
 function checkTest(challenge, source, test) {
   const failures = []
   let run
@@ -56,7 +70,7 @@ function checkTest(challenge, source, test) {
   }
   const { expect = {} } = test
   if (expect.output !== undefined && normalise(run.output) !== normalise(expect.output)) {
-    failures.push({ what: 'output', expected: expect.output, actual: run.output })
+    failures.push(outputFailure(expect.output, run.output))
   }
   const call = challenge.requires?.call
   if (call) {
@@ -102,7 +116,13 @@ function checkTest(challenge, source, test) {
     const got = Array.from(run.machine.memory.slice(addr, addr + bytes.length))
     if (got.some((v, i) => v !== bytes[i])) {
       const named = /^\d+$/.test(String(where)) ? hex(addr, 4) : `${where} (${hex(addr, 4)})`
-      failures.push({ what: `memory at ${named}`, expected: bytes.join(', '), actual: got.join(', ') })
+      if (bytes.length <= LIST_BYTES) {
+        failures.push({ what: `memory at ${named}`, expected: bytes.join(', '), actual: got.join(', ') })
+      } else {
+        // too many to list: report the first byte that is wrong
+        const i = got.findIndex((v, n) => v !== bytes[n])
+        failures.push({ what: `memory at ${hex(addr + i, 4)} (byte ${i + 1} of ${bytes.length} checked from ${named})`, expected: String(bytes[i]), actual: String(got[i]) })
+      }
     }
   }
   return { name: test.name, passed: failures.length === 0, output: run.output, frame: run.frame, failures }

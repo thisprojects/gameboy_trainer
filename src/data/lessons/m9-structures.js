@@ -211,4 +211,186 @@ squares: DB 0,1,4,9,16,25,36,49,64,81`,
       { name: '9', setup: { registers: { A: 9 } }, expect: { registers: { A: 81 } } },
     ],
   },
+  {
+    id: 'linked-queue',
+    title: 'A queue as a linked list',
+    module: 'Data structures',
+    intro: 'Let each item say where the next one is, and you can remove the first without moving the others.',
+    content: [
+      { type: 'text', text: 'In an array, removing the first element means shifting all the rest. A linked list stores in each item, called a node, the address of the next one. Here a node is a two-byte link followed by one byte of data, and a link of 0 means there is no next node. A queue keeps two addresses: `queue_head`, the first node, and `queue_tail`, the last. New items join at the tail and leave from the head.' },
+      { type: 'text', text: 'This program walks a list held in ROM and prints each job number. `LD A,H` then `OR L` tests an address for 0:' },
+      {
+        type: 'code',
+        code: `        LD HL,job_a     ; the front of the list
+next:   LD A,H
+        OR L            ; is the link 0?
+        JR Z,done
+        LD A,[HL+]
+        LD E,A
+        LD A,[HL+]
+        LD D,A          ; DE = the next node
+        LD A,[HL]       ; this job's number
+        ADD A,'0'
+        LDH [rSB],A
+        LD A,$81
+        LDH [rSC],A     ; prints 7, 8, 9
+        LD H,D
+        LD L,E          ; move to the next node
+        JR next
+done:   HALT
+job_a:  DW job_b        ; link to the next job
+        DB 7
+job_b:  DW job_c
+        DB 8
+job_c:  DW 0            ; 0: nothing follows
+        DB 9`,
+        prints: '789',
+      },
+      { type: 'tip', text: 'To remove the front node, copy its link into `queue_head`. If that link is 0 the queue is now empty, so set `queue_tail` to 0 as well, or it still points at the node you removed.' },
+      { type: 'text', text: 'Joining works at the other end. The new node gets a link of 0, the old tail\'s link is pointed at it, and `queue_tail` moves to it. If the queue was empty there is no old tail, so the new node becomes the head as well. A queue that changes lives in work RAM, which holds rubbish at the start, so this program empties it before joining two jobs:' },
+      {
+        type: 'code',
+        code: `        XOR A           ; an empty queue
+        LD [queue_head],A
+        LD [queue_head+1],A
+        LD [queue_tail],A
+        LD [queue_tail+1],A
+        LD A,7
+        LD [job_a+2],A  ; the job numbers
+        LD A,8
+        LD [job_b+2],A
+        LD DE,job_a
+        CALL enqueue
+        LD DE,job_b
+        CALL enqueue
+        LD A,[queue_head]
+        LD L,A
+        LD A,[queue_head+1]
+        LD H,A
+        CALL show       ; prints 7
+        LD A,[queue_tail]
+        LD L,A
+        LD A,[queue_tail+1]
+        LD H,A
+        CALL show       ; prints 8
+        HALT
+
+show:   INC HL          ; step over the link
+        INC HL
+        LD A,[HL]
+        ADD A,'0'
+        LDH [rSB],A
+        LD A,$81
+        LDH [rSC],A
+        RET
+
+enqueue:                ; DE = the new node
+        LD H,D
+        LD L,E
+        XOR A
+        LD [HL+],A      ; its link is 0: nothing follows
+        LD [HL],A
+        LD A,[queue_tail]
+        LD L,A
+        LD A,[queue_tail+1]
+        LD H,A
+        OR L            ; was the queue empty?
+        JR Z,first
+        LD A,E
+        LD [HL+],A      ; the old tail links to the new node
+        LD [HL],D
+        JR joined
+first:  LD A,E
+        LD [queue_head],A
+        LD A,D
+        LD [queue_head+1],A
+joined: LD A,E
+        LD [queue_tail],A
+        LD A,D
+        LD [queue_tail+1],A
+        RET
+
+SECTION "vars", WRAM0
+queue_head: DS 2
+queue_tail: DS 2
+job_a:      DS 3
+job_b:      DS 3`,
+        prints: '78',
+      },
+    ],
+    task: ['Write a subroutine called dequeue. It removes the front job and returns its number in A. If the queue is empty it returns 0.', 'Call it four times and store the four answers in the four bytes called served. queue_head and queue_tail already hold a queue when the program starts.'],
+    starterCode: `        ; call dequeue four times, storing A in served
+
+        HALT
+
+SECTION "vars", WRAM0
+queue_head: DS 2        ; address of the first job, or 0
+queue_tail: DS 2        ; address of the last job, or 0
+served:     DS 4
+`,
+    requires: { call: { label: 'dequeue', min: 4 } },
+    hints: hints(
+      ['Start dequeue by reading queue_head into HL, a byte at a time through A, and testing it for 0 with OR L.', 'Read the two link bytes into DE and store them in queue_head. HL is then at the job number.', 'If DE is 0, store 0 in both bytes of queue_tail too. Do that before you load the number into A.'],
+      'dequeue moves the head to the next node, clears the tail when the queue empties and returns the number.',
+      `        CALL dequeue
+        LD [served],A
+        CALL dequeue
+        LD [served+1],A
+        CALL dequeue
+        LD [served+2],A
+        CALL dequeue
+        LD [served+3],A
+        HALT
+
+dequeue:
+        LD A,[queue_head]
+        LD L,A
+        LD A,[queue_head+1]
+        LD H,A
+        OR L            ; empty? then A is already 0
+        RET Z
+        LD A,[HL+]
+        LD E,A
+        LD A,[HL+]
+        LD D,A          ; DE = the next node
+        LD A,E
+        LD [queue_head],A
+        LD A,D
+        LD [queue_head+1],A
+        OR E
+        JR NZ,number
+        LD [queue_tail],A   ; now empty: clear the tail (A is 0)
+        LD [queue_tail+1],A
+number: LD A,[HL]
+        RET
+
+SECTION "vars", WRAM0
+queue_head: DS 2
+queue_tail: DS 2
+served:     DS 4`,
+    ),
+    tests: [
+      {
+        name: 'three jobs, then empty',
+        setup: { memory: { queue_head: [0x00, 0xc1], queue_tail: [0x06, 0xc1], served: [9, 9, 9, 9], 0xc100: [0x03, 0xc1, 7, 0x06, 0xc1, 8, 0x00, 0x00, 9] } },
+        expect: { memory: { served: [7, 8, 9, 0], queue_head: [0, 0], queue_tail: [0, 0] } },
+      },
+      {
+        name: 'jobs in a different order in memory',
+        setup: { memory: { queue_head: [0x06, 0xc1], queue_tail: [0x00, 0xc1], 0xc100: [0x00, 0x00, 43, 0x00, 0xc1, 42, 0x03, 0xc1, 41] } },
+        expect: { memory: { served: [41, 42, 43, 0] } },
+      },
+      {
+        name: 'a longer queue: four served, two still waiting',
+        setup: {
+          memory: {
+            queue_head: [0x00, 0xc1], queue_tail: [0x0f, 0xc1],
+            0xc100: [0x03, 0xc1, 11, 0x06, 0xc1, 12, 0x09, 0xc1, 13, 0x0c, 0xc1, 14, 0x0f, 0xc1, 15, 0x00, 0x00, 16],
+          },
+        },
+        expect: { memory: { served: [11, 12, 13, 14], queue_head: [0x0c, 0xc1], queue_tail: [0x0f, 0xc1] } },
+      },
+      { name: 'empty from the start', setup: { memory: { queue_head: [0, 0], queue_tail: [0, 0], served: [9, 9, 9, 9], 0: [0x34, 0x12, 0x55] } }, expect: { memory: { served: [0, 0, 0, 0] } } },
+    ],
+  },
 ]

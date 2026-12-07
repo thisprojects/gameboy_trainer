@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import challenges from './data/challenges.js'
 import lessons from './data/lessons.js'
-import { useActivity, useProgress, useSandbox, useTab, CHALLENGE_KEYS, LESSON_KEYS } from './hooks/useActivity.js'
+import { useActivity, useProgress, useSandbox, useTab, CHALLENGE_KEYS, LESSON_KEYS, SANDBOX_STARTER } from './hooks/useActivity.js'
 import { runChallenge, runProgram } from './sm83/runner.js'
 import { assembleRom } from './sm83/rom.js'
 import { useLive } from './hooks/useLive.js'
@@ -26,9 +26,17 @@ export default function App({ onHome }) {
   const sandbox = tab === 'sandbox'
   const learning = tab === 'learn'
   const current = learning ? lessonState : challengeState
-  const { item, code, setCode, select, reset, result, setResult, resetCount } = current
+  const { item, code, setCode, select, result, setResult, resetCount } = current
 
   const buildsOn = learning ? [] : (item.uses ?? []).map((id) => lessons.find((l) => l.id === id)?.title).filter(Boolean)
+
+  // Reset cannot be undone, so it asks first whenever there is work to lose.
+  const confirmReset = () => {
+    const target = sandbox ? sandboxState : current
+    const starter = sandbox ? SANDBOX_STARTER : item.starterCode
+    if (target.code !== starter && !window.confirm('Discard your changes and go back to the starting code? This cannot be undone.')) return
+    target.reset()
+  }
 
   // Saves the sandbox program as a cartridge image that any Game Boy emulator can run.
   const downloadRom = () => {
@@ -94,7 +102,7 @@ export default function App({ onHome }) {
         onSelect={select}
         done={done}
         onRun={run}
-        onReset={sandbox ? sandboxState.reset : reset}
+        onReset={confirmReset}
         showCheatSheet={showCheatSheet}
         onToggleCheatSheet={() => setShowCheatSheet((v) => !v)}
       />

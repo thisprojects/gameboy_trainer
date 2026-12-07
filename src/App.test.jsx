@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App.jsx'
@@ -11,6 +11,10 @@ vi.mock('@uiw/react-codemirror', () => ({
     <textarea aria-label="editor" value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }))
+
+let confirm
+beforeEach(() => { confirm = vi.spyOn(window, 'confirm').mockReturnValue(true) })
+afterEach(() => confirm.mockRestore())
 
 const openChallenges = () => userEvent.click(screen.getByRole('tab', { name: 'Challenges' }))
 
@@ -208,6 +212,17 @@ describe('App: sandbox', () => {
     type('  LD A,7\n  ADD A,\'0\'\n  LDH [rSB],A\n  LD A,$81\n  LDH [rSC],A\n  HALT\n')
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     expect(screen.getByRole('img', { name: 'Serial output: 7' })).toBeInTheDocument()
+  })
+
+  it('keeps the work if the Reset question is declined, and does not ask when there is none', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(confirm).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('editor'), { target: { value: 'my work' } })
+    confirm.mockReturnValue(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('editor')).toHaveValue('my work')
   })
 
   it('reports assembly errors, endless loops and Reset', async () => {

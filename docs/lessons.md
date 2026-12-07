@@ -10,11 +10,11 @@ The modules run in this order, and a lesson may use anything taught before it:
 2. Arithmetic and bits: add, subtract, increment, bytes and negative numbers (wraparound, negating with `CPL` + `INC`), shifts, masks, `SET`/`RES`, `SWAP`, 16-bit values, carry, 16-bit subtraction with `SUB`/`SBC`, decimal arithmetic (`DAA`).
 3. Input and output: printing characters and digits through the serial port (`LDH [rSB],A` then `$81` to `rSC`), wrapped in the `putc` routine the starter code supplies; newline is character 10.
 4. Memory and data types: the memory map, ROM versus work RAM (`SECTION`, `DS`), pointers, arrays, words (two bytes through A), 32-bit sums with `ADD`/`ADC`, `EQU`.
-5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions (only Z, NZ, C, NC exist).
-6. Loops: counters, counting down with `DEC` + `JR NZ` (there is no `DJNZ`), while loops, accumulating, nesting.
+5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions (only Z, NZ, C, NC exist), signed comparison (there is no overflow flag).
+6. Loops: counters, counting down with `DEC` + `JR NZ` (there is no `DJNZ`), while loops, accumulating, nesting, which instructions set flags (and counting with a register pair), shift-and-add multiplication.
 7. Arrays and strings: looping with `[HL+]`, zero-terminated arrays, strings, copy and search written as loops (there is no `LDIR` or `CPIR`).
-8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, printing a decimal number.
-9. Data structures: records, label arithmetic for fields (`player+SCORE`, there is no `IX`), stepping through a list of records, lookup tables.
+8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, printing a decimal number, data written after a `CALL`.
+9. Data structures: records, label arithmetic for fields (`player+SCORE`, there is no `IX`), stepping through a list of records, lookup tables, a queue as a linked list.
 10. Errors and debugging: guarding loops, the carry flag as an error signal, bug hunting.
 
 11. Game Boy hardware: waiting for vertical blank with `rLY`, switching the LCD off safely, tiles, the background map, scrolling and the frame loop, sprites, the joypad, the vertical-blank interrupt.

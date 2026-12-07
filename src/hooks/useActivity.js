@@ -121,8 +121,9 @@ export function useProgress() {
   const [done, setDone] = useState(() => new Set(readDone()))
   const markDone = useCallback((id) => {
     setDone((prev) => {
-      if (prev.has(id)) return prev
-      const next = new Set(prev).add(id)
+      // read again before writing: another browser tab may have saved ticks since this one loaded
+      const next = new Set([...readDone(), ...prev, id])
+      if (next.size === prev.size) return prev
       writeStore(DONE_KEY, JSON.stringify([...next]))
       return next
     })

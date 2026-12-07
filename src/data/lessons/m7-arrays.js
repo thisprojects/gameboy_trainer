@@ -191,7 +191,7 @@ SECTION "vars", WRAM0
 dst:    DS 3            ; three empty bytes of work RAM`,
         prints: 'H',
       },
-      { type: 'tip', text: 'A counter in B only reaches 255 bytes. For a longer copy keep the count in `BC` and loop with `DEC BC`, then test both halves for zero with `LD A,B` and `OR C`: `DEC BC` does not set the Zero flag by itself. Copying from RAM to RAM, or into video RAM, is exactly the same loop.' },
+      { type: 'tip', text: 'A counter in B only reaches 255 bytes. For a longer copy count in `BC`, using the two-byte zero test from the lesson on which instructions set flags. Copying from RAM to RAM, or into video RAM, is exactly the same loop.' },
     ],
     task: ['Create a six-byte array called source in ROM holding 1, 2, 3, 4, 5 and 6, and an empty six-byte block called target in work RAM.', 'Copy the whole of source into target.'],
     starterCode: startWith('define source (DB) and target (DS 6 in work RAM) after HALT'),

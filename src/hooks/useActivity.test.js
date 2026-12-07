@@ -100,6 +100,14 @@ describe('useProgress', () => {
     const second = renderHook(() => useProgress())
     expect([...second.result.current.done]).toEqual(['a', 'b'])
   })
+  it('keeps ticks saved by another browser tab', () => {
+    const one = renderHook(() => useProgress())
+    const two = renderHook(() => useProgress())
+    act(() => one.result.current.markDone('a'))
+    act(() => two.result.current.markDone('b'))
+    expect(JSON.parse(localStorage.getItem('gameboy_trainer:done'))).toEqual(['a', 'b'])
+    expect([...two.result.current.done]).toEqual(['a', 'b'])
+  })
   it('ignores damaged saved data', () => {
     localStorage.setItem('gameboy_trainer:done', '{not json')
     expect(renderHook(() => useProgress()).result.current.done.size).toBe(0)

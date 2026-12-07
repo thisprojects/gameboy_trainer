@@ -204,4 +204,53 @@ done:   HALT`,
       { name: 'A = 21', setup: { registers: { A: 21 } }, expect: { registers: { B: 0 } } },
     ],
   },
+  {
+    id: 'signed-compare',
+    title: 'Which signed number is smaller?',
+    module: 'Control flow',
+    intro: '`CP` and the Carry flag compare unsigned numbers. To compare signed ones, flip the top bit of both first.',
+    content: [
+      { type: 'text', text: 'As unsigned numbers 255 is bigger than 1, but as signed numbers that same byte is -1, which is smaller. `JR C` always gives the unsigned answer. Many processors have an overflow flag to help here. The Game Boy has none, so programmers use a trick instead.' },
+      { type: 'text', text: '`XOR $80` flips bit 7, the sign bit. That moves -128 to 0, 0 to 128 and 127 to 255: the signed numbers, in the same order, now sit where unsigned numbers do. Flip both values and an ordinary `CP` gives the signed answer.' },
+      { type: 'table', head: ['Signed value', 'Its byte', 'After XOR $80'], rows: [['-128', '128', '0'], ['-1', '255', '127'], ['0', '0', '128'], ['127', '127', '255']] },
+      {
+        type: 'code',
+        code: `        LD A,-5
+        XOR $80         ; -5 becomes 123
+        CP 3 ^ $80      ; 3, flipped the same way by the assembler
+        JR NC,no        ; not less
+        LD A,'<'
+        LDH [rSB],A
+        LD A,$81
+        LDH [rSC],A     ; prints <  (-5 is less than 3)
+no:     HALT`,
+        prints: '<',
+      },
+      { type: 'tip', text: 'Both sides must be flipped. In `3 ^ $80` the `^` is the assembler\'s own exclusive OR, worked out while it builds the program.' },
+    ],
+    task: ['A and B hold signed numbers from -128 to 127. C is 0 to start with.', 'If A is less than B, put 1 in C. Otherwise leave C alone.'],
+    starterCode: startWith('C starts at 0, A and B contain signed numbers'),
+    hints: hints(
+      ['CP B followed by JR C compares unsigned numbers, which is wrong for negative ones.', 'XOR works only on A, so flip A and park it, then flip B by copying it through A.', 'Once both are flipped, CP sets Carry exactly when the first was the smaller signed number.'],
+      'Flip both sign bits, then compare as usual.',
+      `        XOR $80         ; flip A's sign bit
+        LD D,A
+        LD A,B
+        XOR $80         ; and B's
+        LD B,A
+        LD A,D
+        CP B
+        JR NC,done      ; A was not less than B
+        LD C,1
+done:   HALT`,
+    ),
+    tests: [
+      { name: '5 < 10', setup: { registers: { A: 5, B: 10 } }, expect: { registers: { C: 1 } } },
+      { name: '-5 < 3', setup: { registers: { A: 0xfb, B: 3 } }, expect: { registers: { C: 1 } } },
+      { name: '3 is not below -5', setup: { registers: { A: 3, B: 0xfb } }, expect: { registers: { C: 0 } } },
+      { name: '-100 < 100', setup: { registers: { A: 0x9c, B: 100 } }, expect: { registers: { C: 1 } } },
+      { name: '100 is not below -100', setup: { registers: { A: 100, B: 0x9c } }, expect: { registers: { C: 0 } } },
+      { name: 'equal', setup: { registers: { A: 7, B: 7 } }, expect: { registers: { C: 0 } } },
+    ],
+  },
 ]

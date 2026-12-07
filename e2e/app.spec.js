@@ -300,6 +300,7 @@ test.describe('saving', () => {
   })
 
   test('Reset empties the editor even when clicked immediately after typing', async ({ page }) => {
+    page.on('dialog', (d) => d.accept())
     await editor(page).click()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.insertText('        NOP ; fast scribble\n')
@@ -312,7 +313,49 @@ test.describe('saving', () => {
     await expect(results(page)).toContainText('Some tests failed.')
   })
 
+  test('Reset keeps the work when its question is declined', async ({ page }) => {
+    page.on('dialog', (d) => d.dismiss())
+    await setCode(page, '        NOP ; keep me\n        HALT\n')
+    await page.getByRole('button', { name: 'Reset' }).click()
+    await expect(editor(page)).toContainText('keep me')
+  })
+
+  test('code listings fit their pane without being cut off or squeezed', async ({ page }) => {
+    // [cut off, squeezed into a sliver, pushed sideways] among the listings on screen
+    const faults = () => page.locator('pre:has(> span)').evaluateAll((all) => {
+      const lines = all.flatMap((pre) => [...pre.children])
+      const squeezed = lines.filter((line) => {
+        const css = getComputedStyle(line)
+        const wraps = line.getBoundingClientRect().height > parseFloat(css.lineHeight) * 1.5
+        return wraps && line.clientWidth - parseFloat(css.paddingLeft) < 70
+      })
+      // wrapping must only move what wraps: every line still starts at the left edge of its box
+      const shifted = lines.filter((line) => {
+        const first = document.createRange()
+        first.setStart(line.firstChild, 0)
+        first.setEnd(line.firstChild, 1)
+        const rect = first.getClientRects()[0]
+        return rect && rect.width > 0 && Math.abs(rect.left - line.getBoundingClientRect().left) > 1
+      })
+      return [all.filter((e) => e.scrollWidth > e.clientWidth + 1).length, squeezed.length, shifted.length]
+    })
+    // a medium-sized window is the hard case: the pane is only a third of it
+    for (const width of [800, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      await openLessons(page)
+      for (const id of ['registers-and-ld', 'sum-32', 'linked-queue']) {
+        await choose(page, id)
+        expect(await faults(), `${id} at ${width}`).toEqual([0, 0, 0])
+      }
+      await openChallenges(page)
+      await choose(page, 'gcd')
+      await page.getByRole('button', { name: /Spoiler/ }).click()
+      expect(await faults(), `solution at ${width}`).toEqual([0, 0, 0])
+    }
+  })
+
   test('Reset restores the starter code and forgets the saved copy', async ({ page }) => {
+    page.on('dialog', (d) => d.accept())
     await setCode(page, '        NOP ; scribble\n        HALT\n')
     await page.getByRole('button', { name: 'Reset' }).click()
     await expect(editor(page)).not.toContainText('scribble')

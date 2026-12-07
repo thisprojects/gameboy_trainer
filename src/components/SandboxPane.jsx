@@ -20,7 +20,7 @@ export default function SandboxPane({ code, onChange, result, editorKey, live = 
       </div>
       <div className="flex min-h-0 min-w-0 flex-col">
         <EditorPane key={editorKey} code={code} onChange={onChange} />
-        <section aria-label="Output" className="h-[35%] min-h-0 shrink-0 overflow-auto border-t border-slate-700 bg-slate-950 p-3 md:h-72">
+        <section aria-label="Output" className="h-[35%] min-h-0 shrink-0 overflow-auto border-t border-slate-700 bg-slate-950 p-3 md:h-[min(18rem,45%)]">
           <div className="mb-2 flex flex-wrap gap-2">
             <button type="button" className={button} onClick={playing ? onPause : onPlay}>{playing ? 'Pause' : 'Play'}</button>
             <button type="button" className={button} onClick={onStep}>Step</button>

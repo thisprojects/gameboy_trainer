@@ -285,4 +285,65 @@ ${PUTC}`,
       { name: '0', setup: { registers: { A: 0 } }, expect: { output: '000' } },
     ],
   },
+  {
+    id: 'inline-data',
+    title: 'Data after the CALL',
+    module: 'Subroutines',
+    intro: 'A subroutine can read data written straight after the `CALL`, because the return address points at it.',
+    content: [
+      { type: 'text', text: '`CALL` pushes the address of whatever comes next. Usually that is the next instruction, but you can put data there instead. The subroutine pops that address with `POP HL`, reads the data through HL, and must then carry on after the data, not in it. `JP HL` jumps to the address held in HL.' },
+      {
+        type: 'code',
+        code: `        CALL say
+        DB "Hi ",0      ; the text sits right after the CALL
+        CALL say
+        DB "there",0
+        HALT
+
+say:    POP HL          ; HL = where the text starts
+next:   LD A,[HL+]
+        OR A
+        JR Z,done       ; HL is now just past the 0
+        CALL putc
+        JR next
+done:   JP HL           ; carry on after the data
+
+putc:   LDH [rSB],A
+        LD A,$81
+        LDH [rSC],A
+        RET`,
+        prints: 'Hi there',
+      },
+      { type: 'tip', text: 'Move HL past every byte of the data. Leave it one short and the processor runs a byte of your data as an instruction.' },
+    ],
+    task: ['Write a subroutine called total. After each CALL to it comes a count byte, then that many numbers. It returns their sum in A and carries on after the last number. It must not change BC.', 'Call it with the numbers 10, 20 and 30 and copy the answer to B. Then call it with 5 and 6, leaving that answer in A.', 'Give the first DB line after a CALL the label first, and the other the label second, so that the tests can try other numbers.'],
+    starterCode: startWith('CALL total, then a labelled DB count,numbers...', 'subroutines go after HALT'),
+    requires: { call: { label: 'total', min: 2 } },
+    hints: hints(
+      ['The first call is followed by first: DB 3,10,20,30 and the second by second: DB 2,5,6.', 'Start with POP HL, read the count into B, step HL on, and add [HL] that many times.', 'B is your loop counter, so PUSH BC straight after the POP HL and POP BC before you jump back.'],
+      'Pop the address, save BC, add up, restore BC, jump past the data.',
+      `        CALL total
+first:  DB 3,10,20,30
+        LD B,A          ; first answer
+        CALL total
+second: DB 2,5,6
+        HALT
+
+total:  POP HL          ; HL = the count byte
+        PUSH BC
+        LD B,[HL]
+        INC HL
+        XOR A
+more:   ADD A,[HL]
+        INC HL          ; ends just past the last number
+        DEC B
+        JR NZ,more
+        POP BC
+        JP HL`,
+    ),
+    tests: [
+      { name: '60 and 11; BC kept', setup: { registers: { C: 0x5a } }, expect: { registers: { A: 11, B: 60, C: 0x5a } } },
+      { name: 'other numbers in the same places', setup: { registers: { C: 0xc3 }, memory: { first: [3, 1, 2, 3], second: [2, 100, 50] } }, expect: { registers: { A: 150, B: 6, C: 0xc3 } } },
+    ],
+  },
 ]

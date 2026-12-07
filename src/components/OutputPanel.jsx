@@ -30,7 +30,7 @@ function TestResult({ r, showScreen }) {
 
 export default function OutputPanel({ result }) {
   return (
-    <section aria-label="Results" aria-live="polite" className="h-[30%] min-h-24 shrink-0 overflow-y-auto md:h-56 md:min-h-0 border-t border-slate-700 bg-slate-950 p-3 font-mono text-sm">
+    <section aria-label="Results" aria-live="polite" className="h-[30%] min-h-24 shrink-0 overflow-y-auto md:h-[min(14rem,35%)] md:min-h-0 border-t border-slate-700 bg-slate-950 p-3 font-mono text-sm">
       {!result && <p className="text-slate-400">Press Run to test your program.</p>}
       {result && !result.ok && (
         <p role="alert" className="text-red-400">
