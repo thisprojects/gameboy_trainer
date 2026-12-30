@@ -42,6 +42,7 @@ Readability comes first: a beginner reading a lesson once, top to bottom, must u
 
 **Task, hints and tests**
 - The task is as simple as the example: the same technique with one small change. The learner is a beginner, so add no extra steps and no new topics.
+- The task must not be passed by copying the example. Change something the learner has to think about, and check that the example code fails the tests.
 - At most three task points. State every input, output, limit and label name the tests rely on.
 - One to three hints, each more concrete than the last, then the spoiler.
 - Tests include the edge cases the lesson warns about (zero, one item, the limit of a comparison).
