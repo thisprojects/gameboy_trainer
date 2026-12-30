@@ -21,7 +21,7 @@ The title must say "Spoiler" so learners know before opening it, and it must be 
 ## Adding one
 
 1. Append an object to the array in `src/data/challenges.js`, with a `uses` list of the lesson ids it builds on.
-2. Add a working solution to `challengeSolutions` in `src/data/solutions.js` under the same `id`, without comments. It is used by the tests only and must never be imported by app code (a browser test fails if any of these solutions reaches the production bundle; the commented spoiler hint is a different text and does ship).
+2. No separate solution is needed. `src/data/solutions.js` takes it from the spoiler's `code`, with the comments stripped. It is used by the tests only and must never be imported by app code.
 3. Run `npm test`. For every challenge it validates the schema, checks ids are unique (across lessons and challenges), runs your solution against every test case, checks the starter code does not already pass, and checks that every instruction form your solution uses has been shown in the lessons listed in `uses` (or earlier ones). If that last check fails, either the challenge needs a lesson it does not list, or a lesson needs to show the instruction.
 4. Run `npm run e2e`. It types your solution into the real editor and checks the verdict.
 

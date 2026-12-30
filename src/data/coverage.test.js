@@ -89,8 +89,8 @@ describe('instruction coverage', () => {
   })
 
   it('notices an instruction or a form that has not been taught yet', () => {
-    expect(missing('        DAA', taughtUpTo(0))).toEqual(['DAA'])
-    expect(missing('        LD A,1\n        DAA', taughtUpTo(lessons.length - 1))).toEqual([])
+    expect(missing('        PUSH BC', taughtUpTo(0))).toEqual(['PUSH'])
+    expect(missing('        LD A,1\n        PUSH BC', taughtUpTo(lessons.length - 1))).toEqual([])
     const stepLesson = lessons.findIndex((l) => l.id === 'array-loop')
     expect(missing('        LD A,[HL+]', taughtUpTo(stepLesson - 1))).toContain('LD [HL+]')
     expect(missing('        LD A,[HL+]', taughtUpTo(stepLesson))).toEqual([])

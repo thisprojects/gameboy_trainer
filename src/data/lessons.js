@@ -8,18 +8,15 @@
 // `putc` routine in lessons/helpers.js wraps it. See docs/assembler.md.
 
 import values from './lessons/m1-values.js'
-import operators from './lessons/m2-operators.js'
-import io from './lessons/m3-io.js'
-import memory from './lessons/m4-memory.js'
-import control from './lessons/m5-control.js'
-import loops from './lessons/m6-loops.js'
-import arrays from './lessons/m7-arrays.js'
-import subroutines from './lessons/m8-subroutines.js'
-import structures from './lessons/m9-structures.js'
-import robust from './lessons/m10-robust.js'
-import hardware from './lessons/m11-hardware.js'
-import hardware2 from './lessons/m12-hardware2.js'
+import changing from './lessons/m2-changing.js'
+import output from './lessons/m3-output.js'
+import conditions from './lessons/m4-conditions.js'
+import loops from './lessons/m5-loops.js'
+import subroutines from './lessons/m6-subroutines.js'
+import data from './lessons/m7-data.js'
+import hardware from './lessons/m8-hardware.js'
+import hardware2 from './lessons/m9-hardware2.js'
 
-const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...robust, ...hardware, ...hardware2]
+const lessons = [...values, ...changing, ...output, ...conditions, ...loops, ...subroutines, ...data, ...hardware, ...hardware2]
 
 export default lessons

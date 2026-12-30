@@ -23,15 +23,16 @@ export default [
     id: 'palettes',
     title: 'Palettes: choosing the shades',
     module: 'More Game Boy hardware',
-    intro: 'A tile only says which of four colours each pixel is. A palette register says which shade each colour becomes.',
+    intro: 'A palette register says which shade each of the four colours becomes.',
     content: [
-      { type: 'text', text: 'Three registers hold palettes: `rBGP` (`$FF47`) for the background and window, and `rOBP0` (`$FF48`) and `rOBP1` (`$FF49`) for sprites. Each is one byte holding four 2-bit shades. Colour 0 takes bits 1-0, colour 1 takes bits 3-2, colour 2 takes bits 5-4 and colour 3 takes bits 7-6. A shade is 0 (lightest) to 3 (darkest).' },
+      { type: 'text', text: '`rBGP` (`$FF47`) is for the background and window. `rOBP0` and `rOBP1` are for sprites. Each byte holds four shades of two bits, from 0 (lightest) to 3 (darkest).' },
+      { type: 'text', text: 'Changing a palette changes every pixel at once without touching the tiles, so fades and flashes are cheap. A palette can be written at any time.' },
+      { type: 'text', text: '1. Choose a shade for each colour.\n2. Write each shade as two bits.\n3. Put colour 3 on the left and colour 0 on the right.\n4. Store the byte with `LDH [rBGP],A`.' },
       {
         type: 'table',
         head: ['Value', 'Binary', 'Colours 0, 1, 2, 3 become'],
         rows: [['$E4', '11 10 01 00', 'shades 0, 1, 2, 3: light to dark, unchanged'], ['$1B', '00 01 10 11', 'shades 3, 2, 1, 0: the picture inverted'], ['$FC', '11 11 11 00', 'shades 0, 3, 3, 3: the starting value'], ['$00', '00 00 00 00', 'every colour the lightest: a blank screen']],
       },
-      { type: 'text', text: 'Changing a palette changes every pixel of that kind at once, with no need to touch the tiles, which makes fades and flashes cheap. A sprite\'s colour 0 is always transparent whatever its palette says. Unlike video memory, the palette registers can be written at any time.' },
       {
         type: 'code',
         code: `${WAIT}
@@ -57,12 +58,12 @@ ${db(RAMP)}`,
         caption: 'Rows of colours 0, 1, 2 and 3. Try $E4 and $FC to see how the shades change.',
       },
     ],
-    task: ['Set the background palette so that colour 0 is the darkest shade (3), colour 1 the lightest (0), colour 2 shade 2 and colour 3 shade 1.', 'Leave the value in rBGP.'],
-    starterCode: startWith('rBGP is $FF47: colour 0 in bits 1-0, colour 1 in bits 3-2, colour 2 in bits 5-4, colour 3 in bits 7-6'),
+    task: ['Set `rBGP` so that colour 0 is shade 3 and colour 1 is shade 0.', 'Colour 2 is shade 2 and colour 3 is shade 1.'],
+    starterCode: startWith('rBGP is $FF47: colour 0 is in bits 1-0', 'and colour 3 is in bits 7-6'),
     hints: hints(
-      ['Write each colour\'s shade as two bits: colour 0 = 11, colour 1 = 00, colour 2 = 10, colour 3 = 01. Put colour 3 on the left: %01100011.', 'Load the byte into A and store it with LDH [rBGP],A.'],
+      ['Colour 0 is 11, colour 1 is 00, colour 2 is 10 and colour 3 is 01, with colour 3 on the left.', 'Load the byte into A and store it in rBGP.'],
       'Colours 3, 2, 1, 0 are shades 1, 2, 0, 3: %01100011 is $63.',
-      `        LD A,%01100011  ; colour 3 -> 1, colour 2 -> 2, colour 1 -> 0, colour 0 -> 3
+      `        LD A,%01100011  ; shades for colours 3, 2, 1, 0
         LDH [rBGP],A
         HALT`,
     ),
@@ -72,10 +73,11 @@ ${db(RAMP)}`,
     id: 'text-on-screen',
     title: 'Putting text on the screen',
     module: 'More Game Boy hardware',
-    intro: 'The Game Boy has no text mode. To show a letter you draw a tile that looks like it, and text is a row of map entries.',
+    intro: 'The Game Boy has no text mode. Each letter is a tile, and text is a row of map entries.',
     content: [
-      { type: 'text', text: 'A letter is just a tile whose pixels form the shape, so a **font** is a set of tiles loaded into video memory, one per character. A line of text is then a run of tile numbers in the background map. Programs usually keep the tile numbers in the same order as the characters in the font, so the character code minus a start value is the tile number.' },
-      { type: 'text', text: 'Here a font of four tiles (blank, H, I and !) is copied to `$8000`, and the message `H I ! blank H` is copied to the map on the second row, starting at the third column. The address is `$9800 + 1 x 32 + 2 = $9822`.' },
+      { type: 'text', text: 'A font is a set of tiles in video memory, one for each character. A message is then a list of tile numbers copied into the map.' },
+      { type: 'text', text: 'The example loads four tiles (blank, H, I and `!`) and writes on the second row, third column. That address is `$9800 + 32 + 2 = $9822`.' },
+      { type: 'text', text: '1. Wait for VBlank and turn the LCD off.\n2. Copy the font to `$8000`.\n3. Copy the tile numbers of the message into the map.\n4. Set `rBGP` and turn the LCD on.' },
       {
         type: 'code',
         code: `${WAIT}
@@ -107,12 +109,12 @@ font:
 ${FONT_DB}`,
         caption: 'Each glyph is eight rows; a row byte is written twice (both bit planes) so the pixels use the darkest colour.',
       },
-      { type: 'tip', text: 'RGBDS has a `CHARMAP` directive to turn text in your source into tile numbers automatically. The trainer does not, so here the message is written as tile numbers.' },
+      { type: 'tip', text: 'The RGBDS assembler has `CHARMAP` to turn text into tile numbers. The trainer does not, so write the numbers.' },
     ],
-    task: ['The font (blank, H, I, !) is already loaded as tiles 0 to 3.', 'Create a message called message in ROM holding the tile numbers 1, 2, 3 (the word HI!), and copy it to the second row of the background map, starting at the third column ($9822). Do it in vertical blank.'],
-    starterCode: startWith('define message (3 tile numbers) after HALT', 'the second map row, third column is $9822', 'change the map only in vertical blank'),
+    task: ['The font is already loaded as tiles 0 to 3.', 'Make `message` in ROM holding tile numbers 1, 2 and 3.', 'In VBlank, copy it to `$9822`.'],
+    starterCode: startWith('define message (3 tile numbers) after HALT', 'row 2, column 3 of the map is $9822'),
     hints: hints(
-      ['The message is three bytes: DB 1,2,3. Copy them with a loop (HL source, DE = $9822, B = 3).', 'Wait for vertical blank first. Three bytes are copied well within it.'],
+      ['The message is three bytes made with DB.', 'Wait for vertical blank, then copy three bytes with a loop.'],
       'Wait for vertical blank, then copy three bytes to $9822.',
       `wait:   LDH A,[rLY]
         CP 144
@@ -134,10 +136,11 @@ message: DB 1,2,3`,
     id: 'window-layer',
     title: 'The window: a second background',
     module: 'More Game Boy hardware',
-    intro: 'The window is a separate layer that does not scroll. It is how games draw a fixed score bar over a scrolling world.',
+    intro: 'The window is a second layer that does not scroll, often used for a score bar.',
     content: [
-      { type: 'text', text: 'The window has its own map and covers part of the background from a chosen point to the bottom-right corner. `rWY` (`$FF4A`) is the top line of the window, and `rWX` (`$FF4B`) is its left edge **plus 7**, so `rWX` = 7 puts it at the left of the screen. It ignores `rSCX` and `rSCY`.' },
-      { type: 'text', text: 'Two bits of `rLCDC` control it: bit 5 turns the window on, and bit 6 chooses its map, `$9C00` when set and `$9800` when clear. With the window on and its map at `$9C00`, `$91` becomes `$F1`: LCD on, window map at `$9C00`, window on, tiles from `$8000`, background on.' },
+      { type: 'text', text: 'The window covers the screen from a chosen point to the bottom-right corner. `rWY` (`$FF4A`) is its top line. `rWX` (`$FF4B`) is its left edge plus 7.' },
+      { type: 'text', text: 'Bit 5 of `rLCDC` turns the window on. Bit 6 chooses its map: `$9C00` when set, or `$9800` when clear.' },
+      { type: 'text', text: '1. Fill the map that the window will use.\n2. Store the top line in `rWY`.\n3. Store the left edge plus 7 in `rWX`.\n4. Set bit 5 of `rLCDC`.' },
       {
         type: 'code',
         code: `${WAIT}
@@ -170,17 +173,18 @@ box:
 ${db(BOX)}`,
         caption: 'A bar of boxes along the bottom of the screen that would stay put however the background scrolled.',
       },
+      { type: 'tip', text: 'With its map at `$9C00`, `$91` becomes `$F1`.' },
     ],
-    task: ['Make the window cover the bottom 8 lines of the screen from the left edge: rWY = 136 and rWX = 7.', 'Turn the window on, using the map at $9800 (so bit 6 stays clear): rLCDC must end as $B1.'],
-    starterCode: startWith('rWY is $FF4A and rWX is $FF4B (the left edge plus 7)', 'rLCDC bit 5 turns the window on, bit 6 chooses its map'),
+    task: ['Make the window cover the bottom 8 lines from the left edge.', 'Use the map at `$9800`, so `rLCDC` must end as `$B1`.'],
+    starterCode: startWith('rWY is $FF4A and rWX is $FF4B (left edge plus 7)', 'rLCDC bit 5 turns the window on, bit 6 chooses its map'),
     hints: hints(
-      ['Store 136 in rWY and 7 in rWX with LDH.', 'The window bit is bit 5 ($20). The starting rLCDC is $91, so $91 + $20 = $B1. Do not set bit 6 ($40).'],
+      ['The top line is 136. The left edge plus 7 is 7.', 'Store both with LDH, then write $B1 to rLCDC.'],
       'Three register writes.',
       `        LD A,136
         LDH [rWY],A     ; start at line 136
         LD A,7
         LDH [rWX],A     ; at the left edge
-        LD A,$B1        ; LCD on, window on (map $9800), tiles $8000, background on
+        LD A,$B1        ; LCD, window (map $9800) and background on
         LDH [rLCDC],A
         HALT`,
     ),
@@ -190,10 +194,11 @@ ${db(BOX)}`,
     id: 'sprite-flip-tall',
     title: 'Sprite flips and tall sprites',
     module: 'More Game Boy hardware',
-    intro: 'The flag byte can mirror a sprite for free, and a bit in `rLCDC` makes every sprite two tiles tall.',
+    intro: 'The flags byte can mirror a sprite, and `rLCDC` can make sprites two tiles tall.',
     content: [
-      { type: 'text', text: 'Facing left or right is the same picture mirrored, so a sprite needs only one tile. In the flag byte (the fourth byte of a sprite), bit 5 flips it left to right, bit 6 flips it upside down, bit 4 picks `rOBP1` instead of `rOBP0` and bit 7 hides it behind background colours 1 to 3.' },
-      { type: 'text', text: 'Bit 2 of `rLCDC` makes all sprites 8x16 pixels: each uses two tiles, the number you give and the next one, so the lowest bit of the tile number is ignored and the tile is treated as an even number. Tall sprites need fewer sprites for a character. Setting bit 2 on top of `$93` gives `$97`.' },
+      { type: 'text', text: 'A sprite facing the other way is the same picture mirrored, so one tile does for both. In the fourth byte, bit 5 flips left to right and bit 6 flips upside down.' },
+      { type: 'text', text: 'Bit 2 of `rLCDC` makes all sprites 8 by 16 pixels. Each then uses two tiles, so give an even tile number. With sprites on, this makes `$97`.' },
+      { type: 'text', text: '1. Wait for VBlank.\n2. Store the four bytes of each sprite.\n3. Put `%00100000` in the flags of the mirrored one.\n4. Store `$97` in `rLCDC`.' },
       {
         type: 'code',
         code: `${WAIT}
@@ -220,10 +225,10 @@ ${db(BOX)}`,
         caption: 'The two sprites are mirror images, made from one tile pair.',
       },
     ],
-    task: ['Sprite 0 is at x = 24, y = 40 using tile 2 with no flags. Sprite 1 is at x = 32, y = 40 using the same tile, flipped left to right.', 'Make the sprites 8x16 and turn them on: rLCDC must end as $97.'],
-    starterCode: startWith('sprite 0 is $FE00-$FE03 and sprite 1 is $FE04-$FE07: Y+16, X+8, tile, flags', 'bit 5 of the flags flips left-right; rLCDC bit 2 makes sprites 8x16', 'change sprite memory only in vertical blank'),
+    task: ['Put tile 2 at x 24, y 40 as sprite 0.', 'Put it again at x 32, y 40 as sprite 1, flipped left to right.', 'Make sprites 8 by 16, with `rLCDC` ending as `$97`.'],
+    starterCode: startWith('sprites 0 and 1 start at $FE00: Y+16, X+8, tile, flags', 'flag bit 5 flips left to right', 'rLCDC bit 2 makes sprites 8x16'),
     hints: hints(
-      ['Sprite 0 is the bytes 56, 32, 2, 0. Sprite 1 is 56, 40, 2, %00100000.', 'LD [HL+],A stores a byte and moves on, so eight stores fill both sprites. Write $97 to rLCDC at the end.'],
+      ['Sprite 0 is 56, 32, 2, 0. Sprite 1 is 56, 40, 2, %00100000.', 'LD [HL+],A stores a byte and moves on.'],
       'Wait for vertical blank, store eight bytes, set rLCDC.',
       `wait:   LDH A,[rLY]
         CP 144
@@ -255,10 +260,11 @@ ${db(BOX)}`,
     id: 'stat-interrupt',
     title: 'Interrupting on a chosen line',
     module: 'More Game Boy hardware',
-    intro: 'The screen can interrupt you when it reaches a line you pick, which is how games change the picture part-way down the screen.',
+    intro: 'The screen can interrupt you when it reaches a line that you choose.',
     content: [
-      { type: 'text', text: '`rSTAT` (`$FF41`) and `rLYC` (`$FF45`) let the picture processor raise an interrupt. `rLYC` holds a line number, and when `rLY` reaches it the "LY = LYC" condition becomes true. Bits 3 to 6 of `rSTAT` choose which conditions raise the interrupt: bit 3 when drawing a line finishes, bit 4 at vertical blank, bit 5 at the start of a line, and bit 6 when `LY` = `LYC`. Reading the low bits tells you the screen\'s mode (bits 1-0: 0 resting, 1 vertical blank, 2 scanning sprites, 3 drawing) and bit 2 is the `LY` = `LYC` flag.' },
-      { type: 'text', text: 'The interrupt itself works as in the vertical-blank lesson, with bit 1 of `rIE` and the vector at `$48`. A classic use: scroll the top of the screen one way and the rest another by changing `rSCX` in the handler. Here the handler just counts how often line 72 is reached.' },
+      { type: 'text', text: 'Games use this to change the picture part of the way down. `rLYC` (`$FF45`) holds the line number. Bit 6 of `rSTAT` (`$FF41`) asks for an interrupt when `rLY` reaches it.' },
+      { type: 'text', text: 'This interrupt is bit 1 of `rIE`, and its vector is at `$48`. The rest works as it does for VBlank.' },
+      { type: 'text', text: '1. At `$48`, write `JP` to the handler.\n2. Store the line in `rLYC`.\n3. Store `%01000000` in `rSTAT`.\n4. Clear `rIF`, set `rIE` to 2, then `EI`.\n5. Wait, then `DI`, clear `rIE` and `HALT`.' },
       {
         type: 'code',
         code: `SECTION "stat vector", ROM0[$48]
@@ -300,10 +306,10 @@ hHits:  DS 1`,
         prints: '3',
       },
     ],
-    task: ['Use the LY = LYC interrupt to count how many times the screen reaches line 100, in a variable in high RAM called hits (one byte).', 'The main program waits until it has counted 4, then turns interrupts off and stops.'],
-    starterCode: startWith('STAT vector at $48: SECTION "stat vector", ROM0[$48]', 'main code at SECTION "main", ROM0[$150]', 'hits is one byte of high RAM', 'rLYC = 100, rSTAT bit 6, rIE bit 1'),
+    task: ['Count how often the screen reaches line 100, in a byte of high RAM called `hits`.', 'At 4, turn interrupts off and stop.'],
+    starterCode: startWith('STAT vector: SECTION "stat vector", ROM0[$48]', 'main code: SECTION "main", ROM0[$150]', 'hits is one byte of high RAM'),
     hints: hints(
-      ['You need a vector at $48 that jumps to a handler, a handler that adds 1 to hits and ends with RETI, and a main program that sets rLYC to 100, rSTAT to %01000000 and rIE to 2.', 'Clear rIF first, then EI. Wait in a loop until hits is 4, then DI and HALT.'],
+      ['You need a vector at $48, a handler that adds 1 to hits, and a loop that waits.', 'Set rLYC to 100, rSTAT to %01000000 and rIE to 2.'],
       'Like the vertical-blank counter, with rLYC, rSTAT and the STAT vector.',
       `SECTION "stat vector", ROM0[$48]
         JP on_line
@@ -344,15 +350,16 @@ hits:   DS 1`,
     id: 'timer',
     title: 'The timer',
     module: 'More Game Boy hardware',
-    intro: 'A counter that ticks at a rate you choose and interrupts when it wraps round, independent of the screen.',
+    intro: 'The timer counts at a rate you choose and interrupts when it wraps round.',
     content: [
-      { type: 'text', text: 'Besides the screen clock there is a timer. `rTIMA` (`$FF05`) is a counter that counts up at a rate chosen by `rTAC` (`$FF07`). When it counts past 255 it reloads from `rTMA` (`$FF06`) and raises the timer interrupt (bit 2 of `rIF` and `rIE`, vector `$50`). `rTAC` bit 2 turns it on and bits 1-0 choose the speed:' },
+      { type: 'text', text: '`rTIMA` (`$FF05`) counts up. After 255 it reloads from `rTMA` (`$FF06`) and raises the timer interrupt, which is bit 2 of `rIE` with its vector at `$50`.' },
+      { type: 'text', text: '`rTAC` (`$FF07`) controls it. Bit 2 turns it on, and bits 1 and 0 choose the speed.' },
+      { type: 'text', text: '1. At `$50`, write `JP` to the handler.\n2. Store the reload value in `rTMA`. It interrupts every 256 minus that many counts.\n3. Store the speed, with bit 2 set, in `rTAC`.\n4. Clear `rIF`, set `rIE` to 4, then `EI`.\n5. Wait, then `DI`, clear `rIE` and `HALT`.' },
       {
         type: 'table',
         head: ['rTAC bits 1-0', 'rTIMA counts at', 'Ticks per count'],
         rows: [['00', '4,096 Hz', '1024'], ['01', '262,144 Hz', '16'], ['10', '65,536 Hz', '64'], ['11', '16,384 Hz', '256']],
       },
-      { type: 'text', text: 'To get an interrupt every N counts, set `rTMA` to 256 - N. With `rTAC` = `$05` (on, 262,144 Hz) and `rTMA` = 0 the interrupt comes every 256 x 16 = 4096 ticks. `rDIV` (`$FF04`) is a separate counter that always runs at 16,384 Hz; writing any value to it resets it.' },
       {
         type: 'code',
         code: `SECTION "timer vector", ROM0[$50]
@@ -392,11 +399,12 @@ SECTION "fast", HRAM
 hCount: DS 1`,
         prints: '3',
       },
+      { type: 'tip', text: '`rDIV` (`$FF04`) is a second counter that always runs. Writing to it resets it.' },
     ],
-    task: ['Make the timer interrupt every 16,384 ticks: count at 65,536 Hz (rTAC = %110) with rTMA = 0 (256 counts of 64 ticks).', 'Use the timer interrupt to count 5 interrupts in a variable in high RAM called ticks (one byte). When it reaches 5, turn interrupts off and stop.'],
-    starterCode: startWith('timer vector at $50: SECTION "timer vector", ROM0[$50]', 'main code at SECTION "main", ROM0[$150]', 'ticks is one byte of high RAM', 'rTAC bit 2 = on, bits 1-0 = speed; rIE bit 2 = timer'),
+    task: ['Set the timer to 65,536 Hz with `rTMA` at 0.', 'Count interrupts in a byte of high RAM called `ticks`.', 'At 5, turn interrupts off and stop.'],
+    starterCode: startWith('timer vector: SECTION "timer vector", ROM0[$50]', 'main code: SECTION "main", ROM0[$150]', 'ticks is one byte of high RAM'),
     hints: hints(
-      ['65,536 Hz is the speed code 10, so rTAC = %00000110. Write 0 to rTMA.', 'A vector at $50, a handler that adds 1 to ticks and ends with RETI, rIE = 4, then EI. The main loop waits for 5.'],
+      ['The speed code for 65,536 Hz is 10, so rTAC is %00000110.', 'Set rIE to 4, then EI, and wait until ticks is 5.'],
       'A timer vector, a counting handler, and a loop that waits for 5.',
       `SECTION "timer vector", ROM0[$50]
         JP on_timer
@@ -436,11 +444,11 @@ ticks:  DS 1`,
     id: 'oam-dma',
     title: 'OAM DMA: copying sprite data quickly',
     module: 'More Game Boy hardware',
-    intro: 'Sprite memory can only be filled during vertical blank, so games build their sprites in ordinary RAM and have the hardware copy them across in one go.',
+    intro: 'DMA ("direct memory access") copies all the sprites into sprite memory in one go.',
     content: [
-      { type: 'text', text: 'Updating 40 sprites a byte at a time would use up all of vertical blank. Instead, a game keeps a copy of the sprite table in work RAM, aligned to a page (a 256-byte boundary such as `$C100`), changes that freely, and then asks the hardware to copy all 160 bytes into sprite memory by writing the page number, the high byte of the address, to `rDMA` (`$FF46`). That is OAM DMA.' },
-      { type: 'text', text: 'There is a catch. The copy takes 160 cycles, and while it runs the CPU can only use high RAM (`$FF80`-`$FFFE`): everything else is cut off, including the ROM the program is running from. So the instructions that start the DMA and wait for it must be **in high RAM**. The usual routine is stored in ROM, copied into HRAM once at start-up, and called from there. The trainer stops the program with an explanation if it uses anything else during a DMA.' },
-      { type: 'text', text: '`HIGH(x)` is the high byte of an address, so `HIGH($C100)` is `$C1`, and `LOW(x)` is the low byte. This example copies the routine, puts one byte in the table, runs the DMA and then reads sprite memory (which, like writing it, only works in vertical blank):' },
+      { type: 'text', text: 'Filling sprite memory byte by byte would use up VBlank. Instead, a game keeps a copy in work RAM and writes the high byte of its address to `rDMA` (`$FF46`).' },
+      { type: 'text', text: 'During the copy the processor can only use high RAM (`$FF80` to `$FFFE`). So the code that waits must run from there.' },
+      { type: 'text', text: '1. Copy the DMA routine from ROM into high RAM.\n2. Put the high byte of the table address in A, using `HIGH`.\n3. Run the routine with `CALL $FF80`.\n4. The routine stores A in `rDMA`.\n5. It waits 160 cycles with a short loop, then returns.' },
       {
         type: 'code',
         code: `        LD HL,dma_code
@@ -458,7 +466,7 @@ copy:   LD A,[HL+]
         CALL $FF80      ; run the routine in high RAM
 wait:   LDH A,[rLY]
         CP 144
-        JR C,wait       ; sprite memory can only be read in vertical blank
+        JR C,wait       ; sprite memory is readable in VBlank
         LD A,[$FE00]    ; sprite memory now has it
         CALL putc       ; prints S
         HALT
@@ -476,11 +484,12 @@ dma_end:
 ${PUTC}`,
         prints: 'S',
       },
+      { type: 'tip', text: 'The table must start at an address ending in `00`, such as `$C100`.' },
     ],
-    task: ['Sprite data is already prepared in work RAM at $C100 (160 bytes).', 'Copy the DMA routine into high RAM, call it from there, and have it copy page $C1 to sprite memory.'],
-    starterCode: startWith('sprite data is at $C100', 'copy a routine to $FF80, then call it', 'the routine writes the page number to rDMA ($FF46) and waits 160 cycles'),
+    task: ['Sprite data is ready at `$C100`.', 'Copy the DMA routine into high RAM.', 'Call it there to copy page `$C1` to sprite memory.'],
+    starterCode: startWith('sprite data is at $C100', 'copy the routine to $FF80, then call it', 'it writes the page number to rDMA ($FF46) and waits'),
     hints: hints(
-      ['Put the routine after HALT as a block of code between two labels, and copy it to $FF80 with a loop. B can be dma_end - dma_code.', 'The routine does LDH [rDMA],A with A = $C1, then waits with a short DEC/JR NZ loop (40 passes is enough) and RETs. Load A with HIGH($C100) before the CALL $FF80.'],
+      ['Put the routine between two labels, and copy it to $FF80 with a loop.', 'Load A with HIGH($C100) before CALL $FF80. A wait of 40 passes is enough.'],
       'Copy the routine to $FF80, then CALL it with A = $C1.',
       `        LD HL,dma_code
         LD DE,$FF80     ; into high RAM
@@ -515,9 +524,11 @@ dma_end:`,
     id: 'cartridge-header',
     title: 'The cartridge header',
     module: 'More Game Boy hardware',
-    intro: 'Every cartridge starts with a header that the console checks. The trainer has been supplying it for you.',
+    intro: 'Every cartridge starts with a header that the console checks.',
     content: [
-      { type: 'text', text: 'The first `$150` bytes of a cartridge are not your code. A real Game Boy runs the instruction at `$0100`, which is normally a `NOP` and a `JP` to your program at `$0150`, and in between sits the header. When you press **Download .gb** in the sandbox, the trainer builds exactly this around your program.' },
+      { type: 'text', text: 'A Game Boy starts at `$0100`, where a `NOP` ("no operation") and a `JP` lead to your program at `$0150`. The header sits between. The trainer adds it when you download a cartridge.' },
+      { type: 'text', text: 'The header holds a checksum, and a real console will not run a cartridge if it is wrong. It covers the 25 bytes from `$0134` to `$014C`.' },
+      { type: 'text', text: '1. Start the checksum at 0 with `XOR A`.\n2. Subtract a byte with `SUB [HL]`.\n3. Take away 1 more with `DEC A`.\n4. Move on with `INC HL`.\n5. Repeat for all 25 bytes with `DEC B` and `JR NZ`.' },
       {
         type: 'table',
         head: ['Address', 'What is there'],
@@ -532,7 +543,6 @@ dma_end:`,
           ['$014E-$014F', 'the global checksum (not checked)'],
         ],
       },
-      { type: 'text', text: 'The header checksum is worked out from the bytes `$0134` to `$014C`: start with 0, and for every byte subtract the byte and then subtract 1 more. The result is kept as one byte. If it does not match `$014D`, the real console will not run the game. In practice the `rgbfix` tool fills it in, but it is a nice little loop: this program checks 25 bytes of zeros, whose checksum is $E7.' },
       {
         type: 'code',
         code: `        LD HL,bytes
@@ -555,12 +565,12 @@ ${PUTC}
 bytes:  DS 25           ; stand-in header bytes (all zero)`,
         prints: 'Y',
       },
-      { type: 'tip', text: 'You can check the trainer\'s work: save a ROM with Download .gb and run `rgbfix -v` on it. The header is already correct, so it changes nothing.' },
+      { type: 'tip', text: 'The `rgbfix` tool normally fills in the checksum. The example checks 25 zeros, whose checksum is `$E7`.' },
     ],
-    task: ['HL points at the 25 header bytes ($0134 to $014C) of a cartridge.', 'Work out the header checksum and leave it in register A.'],
-    starterCode: startWith('HL = address of the 25 header bytes', 'checksum: start at 0; for each byte subtract it and then subtract 1'),
+    task: ['HL points at 25 header bytes.', 'Leave their header checksum in A.'],
+    starterCode: startWith('HL = address of the 25 header bytes'),
     hints: hints(
-      ['Loop 25 times. Each pass: A = A - [HL] - 1.', 'SUB [HL] subtracts the byte, DEC A takes off the extra 1, INC HL moves on. Count with B and DEC B / JR NZ.'],
+      ['Loop 25 times, taking away each byte and then 1 more.', 'SUB [HL] then DEC A does one byte.'],
       'A loop of SUB [HL] and DEC A, 25 times.',
       `        LD B,25         ; 25 bytes
         XOR A           ; checksum = 0

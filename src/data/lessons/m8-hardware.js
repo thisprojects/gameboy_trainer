@@ -14,10 +14,11 @@ export default [
     id: 'vblank-wait',
     title: 'The screen clock: LY and vertical blank',
     module: 'Game Boy hardware',
-    intro: 'The screen is drawn one line at a time. `rLY` tells you which line, and lines 144 to 153 are a quiet gap called vertical blank.',
+    intro: '`rLY` tells you which screen line is being drawn. Lines 144 to 153 are a quiet gap.',
     content: [
-      { type: 'text', text: 'Every 1/60 of a second the Game Boy draws a picture, 144 lines from the top to the bottom, then rests for 10 more lines before starting again. That rest is **vertical blank** (VBlank). It is the safe time to change what the screen shows, because nothing is being drawn. The hardware register `rLY` (`$FF44`) holds the line being drawn right now, 0 to 153, so lines 144 to 153 are VBlank.' },
-      { type: 'text', text: 'Waiting for VBlank is a small loop: read `rLY` with `LDH`, compare it with 144, and go round again while it is smaller (`JR C`). The trainer\'s screen runs on a real clock of 456 ticks per line, so the loop takes up to a frame to finish.' },
+      { type: 'text', text: 'The Game Boy draws 144 lines, from top to bottom, then rests for 10 more. It does this about 60 times a second. The rest is called vertical blank, or VBlank.' },
+      { type: 'text', text: 'VBlank is the safe time to change the screen, because nothing is being drawn. The hardware register `rLY` (`$FF44`) holds the current line, from 0 to 153.' },
+      { type: 'text', text: '1. Read the line with `LDH A,[rLY]`.\n2. Compare it with `CP 144`.\n3. Go back with `JR C` while the line is smaller than 144.\n4. Change the screen after the loop.' },
       { type: 'compare', high: 'while ly < 144:\n    ly = read(LY)', asm: 'wait:   LDH A,[rLY]\n        CP 144\n        JR C,wait' },
       {
         type: 'code',
@@ -31,12 +32,12 @@ export default [
 ${PUTC}`,
         prints: 'V',
       },
-      { type: 'tip', text: 'Nothing in a Game Boy program happens "on its own": to draw at the right time, a program waits for the screen like this, or asks to be interrupted (a later lesson).' },
+      { type: 'tip', text: 'A program can also ask to be interrupted when VBlank starts. A later lesson shows how.' },
     ],
-    task: ['Wait until vertical blank begins (the line number reaches 144).', 'Then copy the line number into register B.'],
-    starterCode: startWith('rLY ($FF44) is the line being drawn: 0-143 drawing, 144-153 vertical blank'),
+    task: ['Wait until vertical blank begins.', 'Then copy the line number into register B.'],
+    starterCode: startWith('rLY ($FF44) is the line being drawn', '144 to 153 are vertical blank'),
     hints: hints(
-      ['Read rLY into A with LDH, compare it with 144, and loop back while it is less than 144.', 'JR C jumps when the compare found A smaller. When the loop ends, A holds the line number.'],
+      ['Read rLY into A, compare it with 144, and loop back while it is smaller.', 'When the loop ends, A still holds the line number.'],
       'A wait loop, then LD B,A.',
       `wait:   LDH A,[rLY]     ; the current line
         CP 144
@@ -50,9 +51,11 @@ ${PUTC}`,
     id: 'lcd-off',
     title: 'Switching the LCD off and on',
     module: 'Game Boy hardware',
-    intro: '`rLCDC` controls the screen. Turn the LCD off only during vertical blank, and while it is off you can change video memory freely.',
+    intro: '`rLCDC` controls the screen. While the LCD is off, you can change video memory freely.',
     content: [
-      { type: 'text', text: '`rLCDC` (`$FF40`) switches the screen and its layers on and off, one bit each. The Game Boy starts with it set to `$91`, which means: LCD on, tile data at `$8000`, background on.' },
+      { type: 'text', text: '`rLCDC` (`$FF40`) turns the screen and its layers on and off, one bit each. It starts as `$91`: LCD on, tile data at `$8000`, background on.' },
+      { type: 'text', text: 'Video memory (`$8000` to `$9FFF`) is only safe to change in VBlank or with the LCD off. Turning the LCD off while a line is being drawn can damage a real Game Boy.' },
+      { type: 'text', text: '1. Wait for VBlank, so that it is safe.\n2. Turn the LCD off with `XOR A` and `LDH [rLCDC],A`.\n3. Change video memory.\n4. Turn the LCD on by storing `$91` in `rLCDC`.' },
       {
         type: 'table',
         head: ['Bit', 'When it is 1'],
@@ -67,7 +70,6 @@ ${PUTC}`,
           ['0', 'the background is on'],
         ],
       },
-      { type: 'text', text: 'Video memory (`$8000`-`$9FFF`) and sprite memory can only be changed safely while the picture is not being drawn: in VBlank, or with the LCD off. Turning the LCD off while a line is being drawn can damage a real Game Boy, so wait for VBlank first. The trainer stops your program with an explanation if you try it, and if you write to video memory at a bad moment.' },
       {
         type: 'code',
         code: `wait:   LDH A,[rLY]
@@ -84,12 +86,12 @@ ${PUTC}`,
 ${PUTC}`,
         prints: 'o',
       },
-      { type: 'tip', text: 'Programs that load a lot of graphics switch the LCD off at the start, copy everything into video memory, then switch it on again.' },
+      { type: 'tip', text: 'The trainer stops your program and explains why if you break either rule.' },
     ],
-    task: ['Turn the LCD off safely, and leave it off (rLCDC must end as 0).'],
-    starterCode: startWith('rLCDC is $FF40. Wait for vertical blank before turning the LCD off'),
+    task: ['Turn the LCD off safely, and leave it off.', '`rLCDC` must end as 0.'],
+    starterCode: startWith('rLCDC is $FF40', 'wait for vertical blank before turning the LCD off'),
     hints: hints(
-      ['Turning the LCD off while it is drawing is not allowed. First wait until rLY reaches 144.', 'XOR A makes A zero, and LDH [rLCDC],A writes it to the register.'],
+      ['First wait until rLY reaches 144.', 'XOR A makes A zero, and LDH writes it to the register.'],
       'Wait for vertical blank, then write 0 to rLCDC.',
       `wait:   LDH A,[rLY]
         CP 144
@@ -104,10 +106,12 @@ ${PUTC}`,
     id: 'tile-data',
     title: 'Tiles: the pictures the screen is made of',
     module: 'Game Boy hardware',
-    intro: 'The screen is built from 8x8-pixel tiles. Each tile is 16 bytes of video memory, with two bytes for each row of pixels.',
+    intro: 'The screen is built from tiles, which are pictures 8 pixels wide and 8 tall.',
     content: [
-      { type: 'text', text: 'The Game Boy draws everything from small 8 by 8 pixel pictures called tiles, stored from `$8000` in video memory, 16 bytes each: tile 0 at `$8000`, tile 1 at `$8010`, tile 2 at `$8020` and so on. A pixel has one of four colours (0 to 3), so it needs two bits, and the two bits are stored in separate bytes. Each row of 8 pixels takes two bytes: the first holds the low bit of every pixel in the row, the second the high bit. For pixel number `n` from the left, its colour is `high bit x 2 + low bit`.' },
-      { type: 'text', text: 'The palette register `rBGP` (`$FF47`) turns the four colours into four shades. `$E4` makes colour 0 the lightest and 3 the darkest. Here is a square outline, then the program that loads it into tile 1, puts it at the top-left of the screen and turns the LCD back on:' },
+      { type: 'text', text: 'Tiles live in video memory from `$8000`. Each takes 16 bytes, so tile 1 starts at `$8010` and tile 2 at `$8020`.' },
+      { type: 'text', text: 'A pixel has one of four colours, 0 to 3, which needs two bits. Each row of pixels takes two bytes. The first holds the low bit of every pixel, and the second holds the high bit.' },
+      { type: 'text', text: '`rBGP` (`$FF47`) turns colours into shades. `$E4` makes colour 0 the lightest and 3 the darkest.' },
+      { type: 'text', text: '1. Wait for VBlank and turn the LCD off.\n2. Copy the 16 bytes to the tile address with a loop.\n3. Put the tile number at `$9800`, the top-left of the screen.\n4. Set `rBGP`.\n5. Turn the LCD on.' },
       {
         type: 'code',
         code: `wait:   LDH A,[rLY]
@@ -124,7 +128,7 @@ copy:   LD A,[HL+]
         DEC B
         JR NZ,copy
         LD A,1
-        LD [$9800],A    ; the top-left tile of the screen is now tile 1
+        LD [$9800],A    ; top-left of the screen now shows tile 1
         LD A,$E4
         LDH [rBGP],A    ; colours 0-3 become light to dark
         LD A,$91
@@ -134,12 +138,12 @@ box:
 ${BOX_DB}`,
         caption: 'Every row is two bytes, so `$FF,$FF` is a row of colour 3 and `$81,$81` is colour 3 at both ends and colour 0 between.',
       },
-      { type: 'tip', text: 'The picture appears in the results panel after Run. Change a byte of the tile and run again to see what each bit does.' },
+      { type: 'tip', text: 'The picture appears in the results panel after Run. Change a byte of the tile to see what each bit does.' },
     ],
-    task: ['Create a tile called stripes in ROM: eight rows, starting with a row of colour 1 (bytes $FF,$00), then a row of colour 2 (bytes $00,$FF), alternating.', 'With the LCD off, copy it into tile 2 (address $8020). Then turn the LCD back on with $91.'],
+    task: ['Make `stripes` in ROM: rows of `$FF,$00` and `$00,$FF` in turn, eight rows in all.', 'With the LCD off, copy it into tile 2 at `$8020`.', 'Turn the LCD back on with `$91`.'],
     starterCode: startWith('define stripes (16 bytes) after HALT', 'copy it to $8020 while the LCD is off'),
     hints: hints(
-      ['The tile is 16 bytes: the pair $FF,$00 then the pair $00,$FF, four times each. Put it after HALT with DB.', 'Wait for vertical blank and switch the LCD off, then copy with a loop (HL source, DE = $8020, B = 16), then write $91 to rLCDC.'],
+      ['The tile is 16 bytes: the pair $FF,$00 then the pair $00,$FF, four times. Put them after HALT with DB.', 'Wait, turn the LCD off, copy 16 bytes to $8020 with a loop, then store $91 in rLCDC.'],
       'Wait, LCD off, copy 16 bytes to $8020, LCD on.',
       `wait:   LDH A,[rLY]
         CP 144
@@ -172,10 +176,11 @@ stripes:
     id: 'background-map',
     title: 'The background map',
     module: 'Game Boy hardware',
-    intro: 'The background is a grid of tile numbers. Change one byte of the grid and a tile on the screen changes.',
+    intro: 'The background is a grid of tile numbers. Change one byte and a tile on screen changes.',
     content: [
-      { type: 'text', text: 'The background is described by a map: a grid 32 tiles wide and 32 tall, one byte per tile holding the number of the tile to draw there. The map starts at `$9800` and goes row by row, so the tile at column `x`, row `y` is at address `$9800 + y x 32 + x`. The screen is a window onto the top-left of this map and shows 20 columns by 18 rows, which is 160 by 144 pixels.' },
-      { type: 'text', text: 'Because the map is video memory, you change it only in VBlank or with the LCD off. The map starts out all zeros, so every position shows tile 0.' },
+      { type: 'text', text: 'The grid is called the map. It is 32 tiles wide and 32 tall, with one byte for each, and starts at `$9800`. The screen shows the top-left 20 columns and 18 rows.' },
+      { type: 'text', text: 'The map goes row by row. A row is 32 bytes, so moving down one row adds 32 to the address.' },
+      { type: 'text', text: '1. Work out the address: `$9800 + row x 32 + column`.\n2. Wait for VBlank, or turn the LCD off.\n3. Store the tile number at that address.' },
       {
         type: 'code',
         code: `wait:   LDH A,[rLY]
@@ -206,12 +211,12 @@ box:
 ${BOX_DB}`,
         caption: 'A line of 20 boxes across the top of the screen.',
       },
-      { type: 'tip', text: 'Moving down one row is adding 32 to the address, not 20: the map is 32 tiles wide even though the screen only shows 20 of them.' },
+      { type: 'tip', text: 'The map starts as all zeros, so every place shows tile 0.' },
     ],
-    task: ['Tile 1 already holds a picture. Put tile 1 on the four corners of the visible screen: (0,0), (19,0), (0,17) and (19,17).', 'Change nothing else in the map.'],
-    starterCode: startWith('tile 1 is already defined', 'the map is at $9800, 32 bytes per row', 'change video memory only in vertical blank'),
+    task: ['Tile 1 already holds a picture. Put it on the four corners of the visible screen.', 'The corners are (column, row) (0,0), (19,0), (0,17) and (19,17).', 'Change nothing else in the map.'],
+    starterCode: startWith('tile 1 is already defined', 'the map is at $9800, 32 bytes per row'),
     hints: hints(
-      ['The address of column x, row y is $9800 + y x 32 + x. The four corners are $9800, $9813, $9A20 and $9A33.', 'Wait for vertical blank (the map cannot be changed while the screen is being drawn), then store 1 at each address. LD [$9800],A works with A holding 1.'],
+      ['The four corners are at $9800, $9813, $9A20 and $9A33.', 'Wait for vertical blank, put 1 in A, then store it at each address.'],
       'Wait for vertical blank, then four stores of tile 1.',
       `wait:   LDH A,[rLY]
         CP 144
@@ -235,10 +240,11 @@ ${BOX_DB}`,
     id: 'scrolling',
     title: 'Scrolling and the frame loop',
     module: 'Game Boy hardware',
-    intro: 'Two registers slide the background around, and a loop that waits for each frame lets you move it a little every 1/60 of a second.',
+    intro: 'Two registers slide the background around, a little on every frame.',
     content: [
-      { type: 'text', text: '`rSCX` (`$FF43`) and `rSCY` (`$FF42`) say which pixel of the 256 by 256 pixel map is shown at the top-left of the screen. Raising `rSCX` slides the picture to the left; the map wraps round, so the edges meet. Changing them a little each frame makes smooth scrolling.' },
-      { type: 'text', text: 'Games are built around a **frame loop**: wait for VBlank, update things, wait for the next frame, repeat. After the VBlank wait the program is still inside VBlank, so a second wait must first leave it (`LY` back below 144), or the loop would run many times in one frame.' },
+      { type: 'text', text: '`rSCX` (`$FF43`) and `rSCY` (`$FF42`) choose which pixel of the map appears at the top-left. Raising `rSCX` slides the picture left, and the edges wrap round.' },
+      { type: 'text', text: 'Games use a frame loop, which updates things once for each picture drawn. After the update you are still inside VBlank. You must wait for it to end, or the loop runs many times in one frame.' },
+      { type: 'text', text: '1. Wait for VBlank to start.\n2. Change `rSCX`.\n3. Wait until `rLY` is below 144 again.\n4. Count the frame and repeat.' },
       {
         type: 'code',
         code: `        LD B,5          ; five frames
@@ -266,12 +272,12 @@ wait_frame_end:
 ${PUTC}`,
         prints: '5',
       },
-      { type: 'tip', text: 'A real game would only do the quick work (scroll values, sprites) in VBlank, because video memory is only safe to write there.' },
+      { type: 'tip', text: 'A real game does only quick work in VBlank, because the time is short.' },
     ],
-    task: ['Scroll the background right by 2 pixels each frame, for 8 frames, so that rSCX ends at 16.', 'Update it once per frame, in vertical blank.'],
-    starterCode: startWith('rSCX ($FF43) scrolls the background', 'wait for vertical blank, update, then wait for the frame to end'),
+    task: ['Scroll right by 2 pixels on each frame, for 8 frames.', '`rSCX` must end as 16.'],
+    starterCode: startWith('rSCX ($FF43) scrolls the background'),
     hints: hints(
-      ['A loop of 8 frames. In each, wait for vertical blank, add 2 to rSCX, then wait until LY is below 144 again.', 'If you do not leave vertical blank before the next pass, the loop finishes all 8 passes within one frame.'],
+      ['In each of 8 passes, wait for vertical blank, add 2 to rSCX, then wait for it to end.', 'Without the second wait, all 8 passes can happen within one frame.'],
       'A frame loop of 8 passes, adding 2 to rSCX each time.',
       `        LD B,8          ; eight frames
 frame:  CALL wait_vblank
@@ -303,9 +309,11 @@ wait_frame_end:
     id: 'sprites',
     title: 'Sprites: things that move',
     module: 'Game Boy hardware',
-    intro: 'A sprite is a tile drawn anywhere on the screen. Each of the 40 sprites is four bytes in sprite memory.',
+    intro: 'A sprite is a tile that can be drawn anywhere on the screen.',
     content: [
-      { type: 'text', text: 'Sprites are tiles that are not tied to the background grid, so they can sit at any pixel and move freely. The sprite attribute table (OAM) lives at `$FE00` and holds 40 sprites, four bytes each:' },
+      { type: 'text', text: 'Sprites are not tied to the background grid, so they can move pixel by pixel. Sprite memory, called OAM, starts at `$FE00`. It holds 40 sprites of four bytes each.' },
+      { type: 'text', text: 'Y is stored plus 16 and X plus 8, so that a sprite can slide in from off the screen. Colour 0 of a sprite is see-through.' },
+      { type: 'text', text: '1. Wait for VBlank, or turn the LCD off.\n2. Store Y plus 16, X plus 8, the tile number and the flags.\n3. Set the sprite palette `rOBP0`.\n4. Turn sprites on with bit 1 of `rLCDC`, giving `$93`.' },
       {
         type: 'table',
         head: ['Byte', 'Holds'],
@@ -316,7 +324,6 @@ wait_frame_end:
           ['3', 'flags: bit 7 behind the background, bit 6 flip upside down, bit 5 flip left-right, bit 4 use the second palette'],
         ],
       },
-      { type: 'text', text: 'The plus 16 and plus 8 let a sprite slide in from off the edge of the screen: a Y of 0 puts it completely above the top. Sprite colour 0 is transparent. Sprites have their own palettes `rOBP0` and `rOBP1`, and they are only drawn once bit 1 of `rLCDC` is set, so `$93` (the starting `$91` plus bit 1). Like all video memory, OAM is only safe to change in VBlank or with the LCD off.' },
       {
         type: 'code',
         code: `wait:   LDH A,[rLY]
@@ -350,10 +357,10 @@ ${BOX_DB}`,
         caption: 'Sprite 0 appears with its top-left corner at screen position (16, 32).',
       },
     ],
-    task: ['Tile 1 already holds a picture. Make sprite 0 appear at screen position x = 40, y = 64, using tile 1 and no flags.', 'Turn the sprite layer on: rLCDC must end as $93 (the LCD is already on when your program starts).'],
-    starterCode: startWith('tile 1 is already defined', 'sprite 0 is the four bytes at $FE00: Y+16, X+8, tile, flags', 'change sprite memory only in vertical blank'),
+    task: ['Tile 1 already holds a picture. Show it as sprite 0 at x 40, y 64, with no flags.', '`rLCDC` must end as `$93`.'],
+    starterCode: startWith('tile 1 is already defined', 'sprite 0 is at $FE00: Y+16, X+8, tile, flags'),
     hints: hints(
-      ['Sprite memory stores Y + 16 and X + 8, so you need 80 and 48.', 'Wait for vertical blank first. Then store 80, 48, 1 and 0 at $FE00 to $FE03, and write $93 to rLCDC.'],
+      ['Sprite memory holds Y plus 16 and X plus 8, so you need 80 and 48.', 'Wait for vertical blank, store 80, 48, 1 and 0 from $FE00, then write $93 to rLCDC.'],
       'Wait for vertical blank, store the four bytes, switch sprites on.',
       `wait:   LDH A,[rLY]
         CP 144
@@ -376,9 +383,11 @@ ${BOX_DB}`,
     id: 'joypad',
     title: 'Reading the joypad',
     module: 'Game Boy hardware',
-    intro: 'The eight buttons share one register. Choose the group you want, then read it back: a 0 bit means pressed.',
+    intro: 'All eight buttons are read through one register. A 0 bit means pressed.',
     content: [
-      { type: 'text', text: 'The buttons are read through `rP1` (`$FF00`). There are two groups of four: the directional pad (Right, Left, Up, Down) and the buttons (A, B, Select, Start). You write to bits 4 and 5 to choose a group, with a **0** selecting it: bit 4 = 0 picks the directional pad and bit 5 = 0 picks the buttons. Then you read the low four bits, where a **0** means the button is held down. In both groups bit 0 is Right or A, bit 1 is Left or B, bit 2 is Up or Select and bit 3 is Down or Start.' },
+      { type: 'text', text: '`rP1` (`$FF00`) reads two groups of four. The directional pad is Right, Left, Up and Down, in bits 0 to 3. The other group is A, B, Select and Start, in the same bits.' },
+      { type: 'text', text: 'You choose a group by writing a 0 to bit 4 (pad) or bit 5 (buttons).' },
+      { type: 'text', text: '1. Write `$20` to `rP1` to choose the directional pad.\n2. Read it back with `LDH A,[rP1]`.\n3. Test one button with `BIT`.\n4. Zero set means the bit is 0, so the button is held.' },
       { type: 'compare', high: 'if dpad.right_held:\n    show(\'R\')', asm: '        LD A,$20\n        LDH [rP1],A\n        LDH A,[rP1]\n        BIT 0,A\n        JR NZ,not_held\nnot_held:' },
       {
         type: 'code',
@@ -395,12 +404,12 @@ show:   CALL putc       ; prints - when nothing is held
 ${PUTC}`,
         prints: '-',
       },
-      { type: 'tip', text: 'Real programs read the pad once per frame, usually in VBlank. The trainer tests a program with different buttons held down.' },
+      { type: 'tip', text: 'Games usually read the buttons once each frame.' },
     ],
-    task: ['Register B starts at 0.', 'Read the directional pad. If Left is held, put 1 in B. If Right is held, put 2 in B. If neither is held, leave B at 0.'],
-    starterCode: startWith('B starts at 0', 'write $20 to rP1 ($FF00) to select the directional pad, then read it', 'a 0 bit means pressed: Right is bit 0, Left is bit 1'),
+    task: ['B starts at 0. Read the directional pad.', 'If Left is held, put 1 in B. If Right is held, put 2 in B.', 'If neither is held, leave B at 0.'],
+    starterCode: startWith('B starts at 0', 'write $20 to rP1 ($FF00), then read it', 'a 0 bit means pressed: Right is bit 0, Left is bit 1'),
     hints: hints(
-      ['Write $20 to rP1 to select the directional pad, then read rP1 into A.', 'BIT 1,A sets Zero when Left is held (the bit is 0). BIT 0,A does the same for Right.'],
+      ['Write $20 to rP1, then read rP1 into A.', 'BIT 1,A tests Left and BIT 0,A tests Right. Zero means held.'],
       'Select the pad, read, test Left then Right.',
       `        LD A,$20        ; select the directional pad
         LDH [rP1],A
@@ -427,11 +436,11 @@ done:   HALT`,
     id: 'vblank-interrupt',
     title: 'Interrupts: being called every frame',
     module: 'Game Boy hardware',
-    intro: 'Instead of waiting in a loop, you can ask the hardware to run a routine whenever something happens, such as a frame finishing.',
+    intro: 'An interrupt runs a routine of yours when something happens, such as a frame finishing.',
     content: [
-      { type: 'text', text: 'An **interrupt** pauses your program, runs a handler routine, then resumes where it left off. Three things control it. `rIE` (`$FFFF`) chooses which interrupts you want: bit 0 is vertical blank, bit 1 the LCD status, bit 2 the timer, bit 3 serial and bit 4 the joypad. `rIF` (`$FF0F`) records which have happened. And the CPU only obeys them while its master switch is on: `EI` turns it on (after the next instruction), `DI` turns it off.' },
-      { type: 'text', text: 'When an interrupt fires, the CPU pushes the return address and jumps to a fixed address, its **vector**: `$40` for vertical blank, `$48`, `$50`, `$58` and `$60` for the others. There is only room for 8 bytes, so a vector is usually just a `JP` to the real handler. The handler ends with `RETI` ("return and enable interrupts") instead of `RET`, and must save any register it changes, such as with `PUSH AF` and `POP AF`.' },
-      { type: 'text', text: '`SECTION "name", ROM0[$40]` places code at a fixed address below the cartridge header. Your main program then needs its own section at `ROM0[$150]`, where the trainer\'s code starts. One trap: after the boot ROM `rIF` already has the vertical-blank bit set, so clear `rIF` before you enable interrupts or the handler runs at once. Here the handler counts frames in a variable in high RAM (`LDH` reaches it) and the main program waits for three:' },
+      { type: 'text', text: 'An interrupt pauses your program, runs a handler, then carries on. `rIE` (`$FFFF`) chooses which events you want, and bit 0 is VBlank. `EI` ("enable interrupts") allows them and `DI` ("disable interrupts") stops them.' },
+      { type: 'text', text: 'The processor jumps to a fixed address called a vector, which is `$40` for VBlank. The handler ends with `RETI` ("return from interrupt") and must save what it changes.' },
+      { type: 'text', text: '1. At `$40`, write `JP` to the handler, using `SECTION`.\n2. Clear `rIF` (`$FF0F`), which records past events.\n3. Set `rIE`, then `EI`.\n4. Wait for the handler to do its work.\n5. Finish with `DI`, clear `rIE`, and `HALT`.' },
       {
         type: 'code',
         code: `SECTION "vblank vector", ROM0[$40]
@@ -469,13 +478,13 @@ hFrames: DS 1`,
         prints: '3',
         caption: 'To stop for good, turn interrupts off, enable nothing, and HALT: it sleeps forever on a real Game Boy, and the trainer ends the program there. (A HALT with an interrupt still enabled and pending does not sleep, so DI alone is not enough.)',
       },
-      { type: 'tip', text: 'A `HALT` with interrupts on sleeps until the next interrupt, which saves power. The trainer lets it sleep and then runs the handler, just like the real thing.' },
+      { type: 'tip', text: 'The boot ROM leaves the VBlank flag set in `rIF`, so clear it first. A `HALT` with interrupts on sleeps until the next one.' },
     ],
-    task: ['Use the vertical-blank interrupt to count frames in a variable in high RAM called frames (one byte).', 'The main program waits until 5 frames have been counted, then turns interrupts off and stops.'],
-    starterCode: startWith('vector at $40: SECTION "vblank vector", ROM0[$40] then JP to your handler', 'frames is one byte of high RAM: SECTION "fast", HRAM', 'clear rIF, set rIE to 1, then EI'),
+    task: ['Count VBlank interrupts in a byte of high RAM called `frames`.', 'When 5 have been counted, turn interrupts off and stop.'],
+    starterCode: startWith('vector at $40: SECTION "vblank vector", ROM0[$40]', 'main code: SECTION "main", ROM0[$150]', 'frames is one byte: SECTION "fast", HRAM'),
     hints: hints(
-      ['You need a vector at $40 that jumps to a handler, a handler that adds 1 to frames and ends with RETI, and a main program that enables the interrupt and waits.', 'Clear rIF first (XOR A, LDH [rIF],A). Write 1 to rIE, then EI. The main loop compares frames with 5, then finishes with DI, XOR A and LDH [rIE],A so nothing is enabled, and HALT.'],
-      'Vector and handler count frames; the main loop waits for 5.',
+      ['You need a vector at $40, a handler that adds 1 and ends with RETI, and a loop that waits.', 'Clear rIF, set rIE to 1, then EI. Wait until frames is 5, then DI, clear rIE and HALT.'],
+      'The handler counts frames, and the main loop waits for 5.',
       `SECTION "vblank vector", ROM0[$40]
         JP on_vblank
 

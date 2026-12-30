@@ -4,26 +4,27 @@ The trainer has two groups of tasks. **Lessons** (the Learn tab) form a course: 
 
 ## The course
 
-The modules run in this order, and a lesson may use anything taught before it:
+The core topics and their order follow the Z80 trainer, which is the source of truth. The Game Boy hardware modules come after it. The modules run in this order, and a lesson may use anything taught before it:
 
-1. Values and registers: `LD`, copying, number forms, bits and bytes.
-2. Arithmetic and bits: add, subtract, increment, bytes and negative numbers (wraparound, negating with `CPL` + `INC`), shifts, masks, `SET`/`RES`, `SWAP`, 16-bit values, carry, 16-bit subtraction with `SUB`/`SBC`, decimal arithmetic (`DAA`).
-3. Input and output: printing characters and digits through the serial port (`LDH [rSB],A` then `$81` to `rSC`), wrapped in the `putc` routine the starter code supplies; newline is character 10.
-4. Memory and data types: the memory map, ROM versus work RAM (`SECTION`, `DS`), pointers, arrays, words (two bytes through A), 32-bit sums with `ADD`/`ADC`, `EQU`.
-5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions (only Z, NZ, C, NC exist), signed comparison (there is no overflow flag).
-6. Loops: counters, counting down with `DEC` + `JR NZ` (there is no `DJNZ`), while loops, accumulating, nesting, which instructions set flags (and counting with a register pair), shift-and-add multiplication.
-7. Arrays and strings: looping with `[HL+]`, zero-terminated arrays, strings, copy and search written as loops (there is no `LDIR` or `CPIR`).
-8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, printing a decimal number, data written after a `CALL`.
-9. Data structures: records, label arithmetic for fields (`player+SCORE`, there is no `IX`), stepping through a list of records, lookup tables, a queue as a linked list.
-10. Errors and debugging: guarding loops, the carry flag as an error signal, bug hunting.
+1. Values and variables: `LD`, copying, number forms, variables in work RAM, `DEF`/`EQU`, register pairs, words.
+2. Changing values: add, subtract, increment, shifts (`SLA`/`SRL`), keeping bits with a mask (`AND`), setting and flipping bits (`OR`/`XOR`/`CPL`).
+3. Seeing results: printing a character and a digit through the serial port with `putc`.
+4. Conditional logic: jumps, flags and `CP`, if/else, combined conditions, single bits.
+5. Loops: counters, counting down with `DEC` and `JR NZ`, while loops, building a total, nesting.
+6. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, printing a decimal number.
+7. Data structures: pointers, arrays, strings, searching, maximum and minimum, lists, block copies, records, lookup and jump tables, linked lists.
 
-11. Game Boy hardware: waiting for vertical blank with `rLY`, switching the LCD off safely, tiles, the background map, scrolling and the frame loop, sprites, the joypad, the vertical-blank interrupt.
-12. More Game Boy hardware: palettes, text on the screen (a font of tiles), the window layer, sprite flips and 8x16 sprites, the `STAT`/`LYC` interrupt, the timer, OAM DMA (a routine in high RAM) and the cartridge header (with the header checksum). Hardware tasks are checked by looking at memory (`0x8020: [...]`, `0xfe00: [...]`), by `setup.buttons`, by `expect.minFrames` and `expect.maxFrames` (how many screen frames the program takes) and by `expect.screen` (`[{ x, y, shade }]`, the shade of pixels in the finished picture).
+Every lesson has the same order: what it is for, numbered steps, one worked example, then any tips. The style rules are in `CLAUDE.md` and `src/data/style.test.js`.
+
+Then the hardware:
+
+8. Game Boy hardware: waiting for vertical blank with `rLY`, switching the LCD off safely, tiles, the background map, scrolling and the frame loop, sprites, the joypad, the vertical-blank interrupt.
+9. More Game Boy hardware: palettes, text on the screen (a font of tiles), the window layer, sprite flips and 8x16 sprites, the `STAT`/`LYC` interrupt, the timer, OAM DMA (a routine in high RAM) and the cartridge header (with the header checksum). Hardware tasks are checked by looking at memory (`0x8020: [...]`, `0xfe00: [...]`), by `setup.buttons`, by `expect.minFrames` and `expect.maxFrames` (how many screen frames the program takes) and by `expect.screen` (`[{ x, y, shade }]`, the shade of pixels in the finished picture).
 
 ## A lesson's shape
 
 - `content` is a list of blocks shown in order: `text` (with `` `inline code` ``), `code` (a worked example), `compare` (a high-level language beside the assembly version: "in Python you would write this, in assembly you write that"), `tip` and `table`.
-- `task` and `starterCode` set the exercise. The task should use the idea just taught but be *slightly different* from the worked example, so it cannot be answered by copying. Say what to do; the lesson text and hints are where the how belongs.
+- `task` and `starterCode` set the exercise. The task should be as simple as the worked example: the same technique with one small change, so that it cannot be answered by copying. Say what to do; the lesson text and hints are where the how belongs.
 - `tests` are checked exactly as for challenges. Use several cases including edge cases, and set up the registers or memory the task describes.
 - **ROM is read-only.** Constant data (`DB`, `DW`) goes in ROM; anything the program changes goes in work RAM under `SECTION "vars", WRAM0` with `DS`, which cannot hold initial values. A task that changes data therefore either reads from a ROM array and writes a RAM array, or says the RAM data "already holds values" and tests it by poking values in `setup` (a test may poke ROM too; only the running program cannot write it).
 - **Data-type lessons make the learner create the data.** When a lesson teaches a variable, array, word, record and so on, the task says what to define ("create an array called `scores` holding 10, 20, 30, 40") and the tests look at it by label. A memory key in `setup` or `expect` can be an address (`0x9000`) or the name of a label the learner's program defines (`scores`). In `setup` a label key overwrites the learner's data before the run, so one task can be tested with several data sets; in `expect` it checks the bytes at that label. A missing label fails the test with "no such label". Pick label names that are not register names.
@@ -33,7 +34,7 @@ The modules run in this order, and a lesson may use anything taught before it:
 
 - Every `code` block is a complete program that runs to `HALT` (and prints what its `prints` says), unless it has `fragment: true`, in which case it must at least assemble. `compare` blocks must assemble.
 - The lesson's reference solution is its spoiler code, so the spoiler is proven to pass the tests, and the starter code is proven to fail them.
-- Every instruction form the solution needs has been shown in the lesson's own text or examples or an earlier lesson's. A form is the instruction plus the operands that change what it is: `ADD IX,DE` is a different form from `ADD A,B`, and `LD A,(IX+d)` from `LD A,(HL)`. If it fails, teach the instruction first (a sentence or a worked example is enough).
+- Every instruction form the solution needs has been shown in the lesson's own text or examples or an earlier lesson's. A form is the instruction plus the operands that change what it is: `LD A,[HL+]` is a different form from `LD A,[HL]`. If it fails, teach the instruction first (a sentence or a worked example is enough).
 - Ids are unique across lessons and challenges; modules stay together in order.
 
 `npm run e2e` types every solution into the real editor.
