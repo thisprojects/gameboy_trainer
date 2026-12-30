@@ -232,6 +232,18 @@ test.describe('keyboard and accessibility', () => {
     expect(await page.locator('.cm-line').count()).toBe(before)
   })
 
+  test('Tab moves only the text after the cursor', async ({ page }) => {
+    await page.getByRole('textbox', { name: 'Game Boy assembly code editor' }).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('one two')
+    await page.keyboard.press('Tab')
+    const line = page.locator('.cm-line').first()
+    expect(await line.textContent()).toBe('one two ')
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Tab')
+    expect(await line.textContent()).toBe('one     two ')
+  })
+
   test('the code editor has an accessible name and can be left with Esc then Tab', async ({ page }) => {
     const textbox = page.getByRole('textbox', { name: 'Game Boy assembly code editor' })
     await expect(textbox).toBeVisible()

@@ -8,7 +8,7 @@ export default function ConsolePorts() {
       <code className="block">ADD A,"0"            turns 0-9 into a digit</code>
       <p className="mt-1">putc is the serial-port routine in the starter code (it overwrites A). Copy it from any printing lesson.</p>
       <p className="mt-1">End your program with HALT. Ctrl/Cmd+Enter runs it.</p>
-      <p className="mt-1">Tab indents inside the editor; press Esc, then Tab, to move focus out of it.</p>
+      <p className="mt-1">Tab adds space inside the editor; press Esc, then Tab, to move focus out of it.</p>
       <p className="mt-1">Numbers: 42, $2A, 0x2A, %101010. Text: 'A' for one character, "text" in DB.</p>
     </section>
   )
