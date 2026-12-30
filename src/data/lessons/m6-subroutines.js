@@ -36,7 +36,6 @@ bang:   LD A,'!'        ; a subroutine
         prints: '!!',
       },
       { type: 'tip', text: 'Keep subroutines after `HALT`, so the main program does not run into them.' },
-      { type: 'tip', text: '`RET` can be conditional, like a jump. `RET Z` returns only if the Zero flag is set.' },
     ],
     task: ['Write a subroutine `double` that doubles A.', 'Call it three times.'],
     starterCode: startWith('A contains a number up to 31'),
@@ -53,6 +52,68 @@ double: ADD A,A         ; A = A * 2
         RET`,
     ),
     tests: [1, 3, 31].map((a) => ({ name: `A = ${a}`, setup: { registers: { A: a } }, expect: { registers: { A: a * 8 } } })),
+  },
+  {
+    id: 'conditional-call',
+    title: 'Conditional calls and returns',
+    module: 'Subroutines',
+    intro: '`CALL` and `RET` can test a flag first, just as a jump can.',
+    requires: { call: { label: 'floor', min: 1 } },
+    content: [
+      { type: 'text', text: 'This saves you jumping around a `CALL`, and lets a subroutine leave as soon as it has nothing more to do. If the condition is false, the program carries on to the next line.' },
+      {
+        type: 'table',
+        head: ['Call', 'Return', 'Happens when'],
+        rows: [
+          ['`CALL Z` ("call if zero")', '`RET Z` ("return if zero")', 'Zero is set'],
+          ['`CALL NZ` ("call if not zero")', '`RET NZ` ("return if not zero")', 'Zero is clear'],
+          ['`CALL C` ("call if carry")', '`RET C` ("return if carry")', 'Carry is set'],
+          ['`CALL NC` ("call if no carry")', '`RET NC` ("return if no carry")', 'Carry is clear'],
+        ],
+      },
+      { type: 'text', text: '1. Set the flags, for example with `CP`.\n2. Choose the condition that means "do it".\n3. Write it after `CALL` or `RET`, such as `CALL NC,cap` or `RET C`.' },
+      {
+        type: 'code',
+        code: `        LD B,0          ; counts the values cut down
+        LD A,150
+        CP 101          ; Carry is set if A is under 101
+        CALL NC,cap     ; 150 is not, so cap is called
+        HALT            ; A = 100, B = 1
+cap:    LD A,100
+        INC B
+        RET`,
+      },
+      { type: 'text', text: 'The same limit can be checked inside the subroutine. Here `RET C` leaves early when there is nothing to change.' },
+      {
+        type: 'code',
+        code: `        LD A,30
+        CALL limit      ; A stays 30
+        HALT
+limit:  CP 101
+        RET C           ; under 101: go straight back
+        LD A,100
+        RET`,
+      },
+      { type: 'tip', text: 'A subroutine may change the flags. Compare again before a second conditional `CALL`.' },
+    ],
+    task: ['Write a subroutine `floor` that raises A to 10 if it is under 10.', 'Use `RET NC` to leave A alone otherwise.', 'Call it once.'],
+    starterCode: startWith('A already holds a number'),
+    hints: hints(
+      ['Turn the second example round: the value to compare with and to load is 10.', 'After CP 10, Carry is clear when A is 10 or more. Return then with RET NC.'],
+      'Compare, return early, or load 10.',
+      `        CALL floor
+        HALT
+
+floor:  CP 10
+        RET NC          ; 10 or more: leave it
+        LD A,10
+        RET`,
+    ),
+    tests: [[0, 10], [9, 10], [10, 10], [11, 11], [200, 200]].map(([a, want]) => ({
+      name: `A = ${a}`,
+      setup: { registers: { A: a } },
+      expect: { registers: { A: want } },
+    })),
   },
   {
     id: 'parameters',

@@ -6,12 +6,12 @@ The trainer has two groups of tasks. **Lessons** (the Learn tab) form a course: 
 
 The core topics and their order follow the Z80 trainer, which is the source of truth. The Game Boy hardware modules come after it. The modules run in this order, and a lesson may use anything taught before it:
 
-1. Values and variables: `LD`, copying, number forms, variables in work RAM, `DEF`/`EQU`, register pairs, words.
+1. Values and variables: `LD`, copying, number forms, variables in work RAM, `DEF`/`EQU`, constant expressions, register pairs, words.
 2. Changing values: add, subtract, increment, shifts (`SLA`/`SRL`), keeping bits with a mask (`AND`), setting and flipping bits (`OR`/`XOR`/`CPL`).
 3. Seeing results: printing a character and a digit through the serial port with `putc`.
 4. Conditional logic: jumps, flags and `CP`, if/else, combined conditions, single bits.
 5. Loops: counters, counting down with `DEC` and `JR NZ`, while loops, building a total, nesting.
-6. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, printing a decimal number.
+6. Subroutines: `CALL`/`RET`, conditional calls and returns, parameters, the stack, preserving registers, printing a decimal number.
 7. Data structures: pointers, arrays, strings, searching, maximum and minimum, lists, block copies, records, lookup and jump tables, linked lists.
 
 Every lesson has the same order: what it is for, numbered steps, one worked example, then any tips. The style rules are in `CLAUDE.md` and `src/data/style.test.js`.

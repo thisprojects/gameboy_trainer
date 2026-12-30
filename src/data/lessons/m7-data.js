@@ -93,7 +93,9 @@ scores: DS 5`,
     module: 'Data structures',
     intro: 'A loop can visit every element of an array.',
     content: [
-      { type: 'text', text: '`LD A,[HL+]` reads the element and then moves HL to the next one. `LD [HL+],A` stores, then moves on. `@` means "the address here", so `@ - list` counts the bytes since `list`.' },
+      { type: 'text', text: '`LD A,[HL+]` reads the element and then moves HL to the next one. `LD [HL+],A` stores, then moves on.' },
+      { type: 'text', text: '`@` means the address of the line it is on. The `count` line comes straight after the list, so there `@` is the address just past its last byte. Subtracting `list`, the address of the first byte, leaves the length of the array.' },
+      { type: 'text', text: 'Say `list` is at `$0200`. Its three bytes end just before `$0203`, so `@ - list` is `$0203 - $0200`, which is 3.' },
       { type: 'text', text: '1. Point HL at the first element.\n2. Load B with the number of elements.\n3. Read with `LD A,[HL+]`.\n4. Work on the value.\n5. Repeat with `DEC B` and `JR NZ`.' },
       {
         type: 'code',
@@ -292,27 +294,29 @@ keep:   DEC B
 list:   DB 23,4,91,17`,
       },
     ],
-    task: ['Make `list` holding 23, 4, 91 and 17.', 'Put the largest value in C.'],
+    task: ['Make `list` with `DB`, after `HALT`, holding 23, 0, 91, 17 and 4.', 'Put the smallest value in C, ignoring any zeros.', 'At least one value is not 0.'],
     starterCode: startWith('make list with DB after HALT'),
     hints: hints(
-      ['Start the best at 0.', 'Keep the old best when the element is smaller, which is when Carry is set.'],
-      'The same loop, looking for the largest.',
+      ['Use the loop from the example and start the best at 255.', 'Before comparing, test the element with OR A. If it is 0, jump past the code that keeps it.'],
+      'Skip the zeros, then compare as before.',
       `        LD HL,list
-        LD B,4
-        LD C,0
+        LD B,5
+        LD C,255        ; the best so far
 next:   LD A,[HL+]
+        OR A            ; is it 0?
+        JR Z,keep       ; yes: ignore it
         CP C
-        JR C,keep       ; smaller than the best
+        JR NC,keep      ; not smaller
         LD C,A
 keep:   DEC B
         JR NZ,next
-        HALT
-list:   DB 23,4,91,17`,
+        HALT            ; C = 4
+list:   DB 23,0,91,17,4`,
     ),
-    tests: [[23, 4, 91, 17], [9, 8, 7, 6], [200, 200, 200, 200], [1, 50, 60, 70]].map((list) => ({
+    tests: [[23, 0, 91, 17, 4], [9, 0, 8, 0, 7], [200, 0, 0, 0, 0], [0, 0, 0, 0, 1], [5, 50, 60, 70, 80]].map((list) => ({
       name: list.join(', '),
       setup: { memory: { list } },
-      expect: { registers: { C: Math.max(...list) } },
+      expect: { registers: { C: Math.min(...list.filter((n) => n)) } },
     })),
   },
   {
@@ -344,7 +348,7 @@ length: DS 1
 list:   DS 4`,
       },
     ],
-    task: ['`list` has room for 6 bytes and `length` says how many are used. Both are in work RAM.', 'Add the value in A to the end of the list.', 'Do nothing if the list is full.'],
+    task: ['`list` has room for 6 bytes and `length` says how many are used. Both are in work RAM.', 'Add the value in A to the end of the list, then add 1 to `length`.', 'Do nothing if the list is full.'],
     starterCode: startWith('A = the value to add', 'make length (DS 1) and list (DS 6) in work RAM'),
     hints: hints(
       ['Keep the value in another register while you use A for the count.', 'The list is full when length is 6.'],
