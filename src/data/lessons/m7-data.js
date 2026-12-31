@@ -433,10 +433,22 @@ target: DS 6`,
     intro: 'A record keeps values that belong together side by side.',
     content: [
       { type: 'text', text: 'A player might have health, ammo and score. Each is a field, and its offset is how far it is from the start.' },
+      { type: 'text', text: 'The record `player` is three bytes, one after another. Each constant is an `EQU` value that holds the offset of one field. It is a position, not the value stored there.' },
+      {
+        type: 'table',
+        head: ['Constant', 'Field it names', 'Where it is', 'Value in `player`'],
+        rows: [
+          ['`HEALTH`\u00a0=\u00a00', 'health', 'first byte, `player`', '`9`'],
+          ['`AMMO`\u00a0=\u00a01', 'ammo', 'one byte on, `player+1`', '`5`'],
+          ['`SCORE`\u00a0=\u00a02', 'score', 'two bytes on, `player+2`', '`7`'],
+        ],
+      },
       { type: 'text', text: '1. Name each offset with `DEF` and `EQU`.\n2. Point HL at the record.\n3. Put the offset in DE.\n4. Add it with `ADD HL,DE`.\n5. Read or write `[HL]`.' },
       {
         type: 'code',
-        code: withPutc(`DEF SCORE EQU 2         ; offset of the score field
+        code: withPutc(`DEF HEALTH EQU 0        ; offsets of each field
+DEF AMMO   EQU 1
+DEF SCORE  EQU 2
         LD HL,player
         LD DE,SCORE
         ADD HL,DE       ; HL = address of the score
@@ -448,27 +460,33 @@ player: DB 9,5,7        ; health, ammo, score`),
         prints: '7',
       },
     ],
-    task: ['`player` is a record in work RAM: health, ammo and score. It already holds values.', 'Take 1 from the second field.', 'Add 10 to the third field.'],
-    starterCode: startWith('make player (DS 3) in work RAM, after HALT'),
+    task: ['Name the offsets `LIVES`, `KEYS` and `COINS` (0, 1 and 2) with `DEF` and `EQU`.', '`hero` is a record in work RAM: lives, keys and coins. It already holds values.', 'Take 1 from the `KEYS` field and add 15 to the `COINS` field.'],
+    starterCode: startWith('make hero (DS 3) in work RAM, after HALT'),
     hints: hints(
-      ['DEC [HL] takes one from the byte at HL.', 'The fields are side by side, so INC HL moves to the next one.'],
-      'Step through the record.',
-      `        LD HL,player
-        INC HL          ; ammo
+      ['DEC [HL] takes one from the byte at HL.', 'Point HL at hero, put the offset in DE, then use ADD HL,DE to reach the field.'],
+      'Reach each field by its offset.',
+      `DEF LIVES EQU 0
+DEF KEYS  EQU 1
+DEF COINS EQU 2
+        LD HL,hero
+        LD DE,KEYS
+        ADD HL,DE       ; HL = address of the keys field
         DEC [HL]
-        INC HL          ; score
+        LD HL,hero
+        LD DE,COINS
+        ADD HL,DE       ; HL = address of the coins field
         LD A,[HL]
-        ADD A,10
+        ADD A,15
         LD [HL],A
         HALT
 
 SECTION "vars", WRAM0
-player: DS 3`,
+hero: DS 3`,
     ),
-    tests: [[[100, 5, 20], [100, 4, 30]], [[50, 1, 0], [50, 0, 10]]].map(([before, after]) => ({
+    tests: [[[3, 6, 40], [3, 5, 55]], [[2, 1, 0], [2, 0, 15]], [[1, 9, 240], [1, 8, 255]]].map(([before, after]) => ({
       name: before.join(', '),
-      setup: { memory: { player: before } },
-      expect: { memory: { player: after } },
+      setup: { memory: { hero: before } },
+      expect: { memory: { hero: after } },
     })),
   },
   {
@@ -493,19 +511,22 @@ SECTION "vars", WRAM0
 player: DS 3`,
       },
     ],
-    task: ['`point` is three bytes in work RAM: x, y and total.', 'Set total to x plus y.', 'Then double y.'],
+    task: ['Name the offsets `XPOS`, `YPOS` and `TOTAL` (0, 1 and 2) with `DEF` and `EQU`.', '`point` is three bytes in work RAM: x, y and total. It already holds values.', 'Set the `TOTAL` field to x plus y. Then double the y field.'],
     starterCode: startWith('make point (DS 3) in work RAM, after HALT'),
     hints: hints(
-      ['point is x, point+1 is y and point+2 is the total.', 'Work out the total before you double y.'],
+      ['point+XPOS is x, point+YPOS is y and point+TOTAL is the total.', 'Work out the total before you double y.'],
       'Read two fields, write the total, then double y.',
-      `        LD A,[point+1]
+      `DEF XPOS  EQU 0
+DEF YPOS  EQU 1
+DEF TOTAL EQU 2
+        LD A,[point+YPOS]
         LD B,A          ; y
-        LD A,[point]
+        LD A,[point+XPOS]
         ADD A,B         ; x + y
-        LD [point+2],A
+        LD [point+TOTAL],A
         LD A,B
         ADD A,A         ; y * 2
-        LD [point+1],A
+        LD [point+YPOS],A
         HALT
 
 SECTION "vars", WRAM0
