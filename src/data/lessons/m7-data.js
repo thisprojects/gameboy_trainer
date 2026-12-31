@@ -542,7 +542,7 @@ point:  DS 3`,
     id: 'record-lists',
     title: 'A list of records',
     module: 'Data structures',
-    intro: 'Records of the same shape can sit one after another.',
+    intro: 'Records of the same shape can sit one after another under the same label.',
     content: [
       { type: 'text', text: 'Each record here is three bytes, so adding 3 to the pointer moves to the next one.' },
       { type: 'text', text: '1. Point HL at a field of the first record.\n2. Put the record size in DE.\n3. Read or change the field.\n4. Move on with `ADD HL,DE`.\n5. Count the records in B.' },
@@ -560,13 +560,17 @@ players: DB 9,5,2       ; health, ammo, score
         prints: '4',
       },
     ],
-    task: ['`players` is three records in work RAM: health, ammo and score each.', 'Set every ammo field to 10.', 'Add 5 to every score field.'],
+    task: ['Name the offsets `HEALTH`, `AMMO` and `SCORE` (0, 1 and 2), and the record size `SIZE` (3), with `DEF` and `EQU`.', '`players` is three records in work RAM: health, ammo and score each.', 'In every record, set the `AMMO` field to 10 and add 5 to the `SCORE` field.'],
     starterCode: startWith('make players (DS 9) in work RAM, after HALT'),
     hints: hints(
       ['Point HL at the first ammo field. The score is the next byte.', 'After the score, HL is 2 bytes short of the next ammo field.'],
       'Two fields per record, then move on.',
-      `        LD HL,players+1 ; the first ammo field
-        LD DE,2
+      `DEF HEALTH EQU 0
+DEF AMMO   EQU 1
+DEF SCORE  EQU 2
+DEF SIZE   EQU 3
+        LD HL,players+AMMO
+        LD DE,SIZE-1    ; from a score to the next ammo
         LD B,3
 loop:   LD [HL],10      ; ammo
         INC HL
@@ -608,10 +612,10 @@ powers: DB 1,2,4,8,16`,
       },
       { type: 'tip', text: 'An index past the end reads other bytes. Check the input if it could be too big.' },
     ],
-    task: ['A holds a digit from 0 to 9.', 'Replace A with its square, using a table called `squares`.'],
-    starterCode: startWith('A contains a digit from 0 to 9'),
+    task: ['A holds a digit from 0 to 9.', 'Replace A with its square, using the table `squares`, which is already in the editor.'],
+    starterCode: `${startWith('A contains a digit from 0 to 9')}squares: DB 0,1,4,9,16,25,36,49,64,81\n`,
     hints: hints(
-      ['The table needs ten entries, from 0 to 81.', 'The digit is the index.'],
+      ['The digit is the index.', 'Put it in E and 0 in D, then add DE to the address of squares.'],
       'Index the table with the digit.',
       `        LD HL,squares
         LD E,A
@@ -629,21 +633,28 @@ squares: DB 0,1,4,9,16,25,36,49,64,81`,
     module: 'Data structures',
     intro: 'A jump table lets a number choose which code runs.',
     content: [
-      { type: 'text', text: 'It is a table of addresses, made with `DW` ("define word"). `JP HL` jumps to the address held in HL.' },
-      { type: 'text', text: '1. Point HL at the table and put the choice in DE.\n2. Use `ADD HL,DE` twice, as each address is 2 bytes.\n3. Read the low byte into E and the high byte into D.\n4. Copy them to H and L.\n5. Jump with `JP HL`.' },
+      { type: 'text', text: 'Use a jump table when a number, such as 0, 1 or 2, must pick which code runs. With many cases, it is shorter than comparing them one at a time.' },
+      { type: 'text', text: 'No single instruction can jump to a case label. `JP HL` can jump to an address held in HL, so you work out an address from the number.' },
+      { type: 'text', text: 'The table is a row of `JP` instructions, one for each case. Each `JP` is 3 bytes long: 1 byte that means "jump", then 2 bytes for the address. So choice 1 starts 3 bytes in and choice 2 starts 6 bytes in.' },
+      { type: 'text', text: '1. Put the choice in DE: the choice in E and 0 in D.\n2. Point HL at the start of the table with `LD HL,table`.\n3. Add DE three times with `ADD HL,DE`, to move on 3 bytes for each choice.\n4. Jump there with `JP HL`. The `JP` found there takes you to the case.' },
+      {
+        type: 'table',
+        head: ['Choice', 'Bytes into the table', 'Instruction there'],
+        rows: [
+          ['`0`', '`0`', '`JP case0`'],
+          ['`1`', '`3`', '`JP case1`'],
+        ],
+      },
       {
         type: 'code',
         code: withPutc(`        LD DE,1         ; which case: 0 or 1
         LD HL,table
         ADD HL,DE
-        ADD HL,DE       ; table + 2 * choice
-        LD E,[HL]       ; low byte
-        INC HL
-        LD D,[HL]       ; high byte
-        LD H,D
-        LD L,E
-        JP HL
-table:  DW case0,case1
+        ADD HL,DE
+        ADD HL,DE       ; 3 bytes for each choice
+        JP HL           ; land on a JP below
+table:  JP case0
+        JP case1
 case0:  LD A,'0'
         JR show
 case1:  LD A,'1'
@@ -651,25 +662,24 @@ show:   CALL putc       ; prints 1
         HALT`),
         prints: '1',
       },
+      { type: 'text', text: 'A jump does not come back, so each case must finish by itself and not run on into the next one.' },
       { type: 'tip', text: 'A choice past the end jumps to a random place. Check it first if it could be too big.' },
     ],
     task: ['A holds 0, 1 or 2.', 'Use a jump table to put 10, 20 or 30 in B.'],
     starterCode: startWith('A contains 0, 1 or 2'),
     hints: hints(
       ['Move the choice into DE first.', 'Each case loads B and ends with HALT.'],
-      'Pick the address, then jump to it.',
+      'Work out which JP to land on, then jump to it.',
       `        LD E,A
         LD D,0
         LD HL,table
         ADD HL,DE
         ADD HL,DE
-        LD E,[HL]
-        INC HL
-        LD D,[HL]
-        LD H,D
-        LD L,E
+        ADD HL,DE       ; each JP is 3 bytes
         JP HL
-table:  DW case0,case1,case2
+table:  JP case0
+        JP case1
+        JP case2
 case0:  LD B,10
         HALT
 case1:  LD B,20
@@ -685,29 +695,73 @@ case2:  LD B,30
     module: 'Data structures',
     intro: 'In a linked list, each item says where the next one is.',
     content: [
-      { type: 'text', text: 'Each item is a word holding the next address, then a value. An address of 0 ends the list. `LD A,H` then `OR L` tests whether HL is 0.' },
-      { type: 'text', text: '1. Point HL at the first item.\n2. Stop if the address is 0.\n3. Read the next address into DE.\n4. Use the value that follows.\n5. Copy DE into HL and jump back.' },
+      { type: 'text', text: 'In a normal list, the order of the values is their order in memory. That is fine until you want a new value in the middle. To put `4` between `5` and `9`, every later value must first move up to make room.' },
+      {
+        type: 'table',
+        head: ['Place in memory', 'Before', 'After adding 4'],
+        rows: [
+          ['first', '`2`', '`2`'],
+          ['second', '`5`', '`5`'],
+          ['third', '`9`', '`4`, the new value'],
+          ['fourth', '`7`', '`9`, moved'],
+          ['fifth', 'free', '`7`, moved'],
+        ],
+      },
+      { type: 'text', text: 'Here only two values move. Now picture a game with 100 enemies, where one more must go near the front. Almost all 100 must move, which takes time on every change. Removing one means moving them all back.' },
+      { type: 'text', text: 'In a linked list, the order comes from the addresses, not from where the items are. A new item can go in any free space. You change two addresses and nothing moves, however long the list is.' },
+      {
+        type: 'table',
+        head: ['Job', 'Normal list', 'Linked list'],
+        rows: [
+          ['Space for each value', '1 byte', '3 bytes'],
+          ['Read the fifth value', 'go straight to it', 'pass the four before it'],
+          ['Add or remove in the middle', 'move every later value', 'change addresses, move nothing'],
+          ['Good for', 'short or fixed lists', 'lists that change often'],
+        ],
+      },
+      { type: 'text', text: 'The price is 2 extra bytes for each item, and you cannot go straight to the fifth one. So use a normal list if it is short or rarely changes. Use a linked list when items are often added or removed.' },
+      { type: 'text', text: 'Items can be anywhere in memory, so each says where the next is. An item is 3 bytes: a value, then the 2-byte address of the next item. The last item is the tail, with a next address of 0.' },
+      { type: 'text', text: 'You load it one byte at a time: low half first, then high half. `DW` ("define word") makes that address.' },
+      {
+        type: 'table',
+        head: ['Address', 'Holds', 'What it is'],
+        rows: [
+          ['`$0163`', '`7`', 'value of the first item'],
+          ['`$0164`', '`$66`', 'low half of the next address'],
+          ['`$0165`', '`$01`', 'high half of the next address'],
+          ['`$0166`', '`8`', 'value of the tail'],
+          ['`$0167` and `$0168`', '`0` and `0`', 'no next item'],
+        ],
+      },
+      { type: 'text', text: '1. Point HL at the first item with `LD HL,first`, so HL marks where you are.\n2. Stop if HL is 0. `LD A,H` then `OR L` gives 0 only if both halves are 0.\n3. Read the value with `LD A,[HL+]`. The `+` then moves HL on to the low half.\n4. Keep the low half in A with `LD A,[HL+]`, which moves HL on to the high half.\n5. Put the high half straight into H with `LD H,[HL]`.\n6. Copy the low half into L with `LD L,A`. HL now marks the next item.' },
+      { type: 'text', text: 'Why not load the low half into L at once? HL would move to `$0166`, and you could not find the high half.' },
+      {
+        type: 'table',
+        head: ['After', 'HL', 'A', 'Meaning'],
+        rows: [
+          ['`LD A,[HL+]`', '`$0165`', '`$66`', 'low half saved'],
+          ['`LD H,[HL]`', '`$0165`', '`$66`', 'H is $01'],
+          ['`LD L,A`', '`$0166`', '`$66`', 'on the tail'],
+        ],
+      },
       {
         type: 'code',
         code: withPutc(`        LD HL,first
 next:   LD A,H
         OR L            ; is the address 0?
         JR Z,done
-        LD A,[HL+]
-        LD E,A
-        LD A,[HL+]
-        LD D,A          ; DE = the next item
-        LD A,[HL]       ; this item's value
+        LD A,[HL+]      ; this item's value
         ADD A,'0'
         CALL putc       ; prints 7, then 8
-        LD H,D
-        LD L,E          ; move on
+        LD A,[HL+]      ; low byte of the next address
+        LD H,[HL]       ; high byte
+        LD L,A          ; HL = the next item
         JR next
 done:   HALT
-first:  DW second
-        DB 7
-second: DW 0            ; the last item
-        DB 8`),
+first:  DB 7
+        DW tail
+tail:   DB 8
+        DW 0            ; the last item`),
         prints: '78',
       },
     ],
@@ -715,12 +769,15 @@ second: DW 0            ; the last item
     starterCode: `        ; add up the list, leaving the sum in B
 
         HALT
-first:  DW second
+first:
 num_a:  DB 7
-second: DW third
+        DW second
+second:
 num_b:  DB 8
-third:  DW 0
+        DW tail
+tail:
 num_c:  DB 9
+        DW 0
 `,
     hints: hints(
       ['The walk is the same as the example. Only the use of the value changes.', 'Start B at 0 and add each value to it.'],
@@ -731,26 +788,348 @@ next:   LD A,H
         OR L
         JR Z,done
         LD A,[HL+]
-        LD E,A
-        LD A,[HL+]
-        LD D,A
-        LD A,[HL]
         ADD A,B
         LD B,A
-        LD H,D
-        LD L,E
+        LD A,[HL+]
+        LD H,[HL]
+        LD L,A          ; HL = the next item
         JR next
 done:   HALT
-first:  DW second
+first:
 num_a:  DB 7
-second: DW third
+        DW second
+second:
 num_b:  DB 8
-third:  DW 0
-num_c:  DB 9`,
+        DW tail
+tail:
+num_c:  DB 9
+        DW 0`,
     ),
     tests: [
       { name: '7 + 8 + 9', expect: { registers: { B: 24 } } },
       { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3] } }, expect: { registers: { B: 6 } } },
+    ],
+  },
+  {
+    id: 'list-insert',
+    title: 'Adding to a linked list',
+    module: 'Data structures',
+    intro: 'To add an item to a linked list, you change two addresses.',
+    content: [
+      { type: 'text', text: 'A linked list can grow in the middle without moving any item. The new item goes in any free space, and two addresses change. The list must be in work RAM, as ROM cannot be changed, so the code copies it there first.' },
+      {
+        type: 'table',
+        head: ['Item', 'Next address before', 'Next address after'],
+        rows: [
+          ['`first`', '`tail`', '`extra`'],
+          ['`extra`', 'none yet', '`tail`'],
+          ['`tail`', '`0`', '`0`'],
+        ],
+      },
+      { type: 'text', text: '1. Name the place of the next address `NEXT`, which is 1, after the value byte.\n2. Copy where `first` points into the new item, one half at a time, using A.\n3. Then point `first` at the new item. `LOW(extra)` and `HIGH(extra)` give the two halves of its address.' },
+      { type: 'text', text: 'The order matters. `first` holds the only note of where the rest of the list is. Overwrite it too soon and the new item would copy its own address, so it points at itself.' },
+      {
+        type: 'code',
+        code: `DEF NEXT EQU 1
+        LD HL,start     ; copy the list to work RAM
+        LD DE,first
+        LD B,9
+copy:   LD A,[HL+]
+        LD [DE],A
+        INC DE
+        DEC B
+        JR NZ,copy
+        LD A,[first+NEXT]
+        LD [extra+NEXT],A
+        LD A,[first+NEXT+1]
+        LD [extra+NEXT+1],A
+        LD A,LOW(extra)
+        LD [first+NEXT],A
+        LD A,HIGH(extra)
+        LD [first+NEXT+1],A
+        LD HL,first
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,[HL+]
+        ADD A,'0'
+        CALL putc       ; prints each value
+        LD A,[HL+]
+        LD H,[HL]
+        LD L,A
+        JR show
+done:   HALT
+start:
+        DB 7
+        DW tail
+        DB 9
+        DW 0
+        DB 8
+        DW 0
+
+${PUTC}
+
+SECTION "vars", WRAM0
+first:  DS 3
+tail:   DS 3
+extra:  DS 3`,
+        prints: '789',
+      },
+      { type: 'tip', text: 'To add at the front, start reading at the new item and point it at the old first item.' },
+    ],
+    task: ['Name the offset `NEXT` (1) with `DEF` and `EQU`.', 'The list in work RAM is `first`, `second` and `tail`, holding 2, 5 and 9. `extra` holds 4 and is not in the list.', 'Add `extra` between `second` and `tail`. The code below prints the list, which should show `2549`.'],
+    starterCode: `DEF NEXT EQU 1
+        LD HL,start     ; copy the list to work RAM
+        LD DE,first
+        LD B,12
+copy:   LD A,[HL+]
+        LD [DE],A
+        INC DE
+        DEC B
+        JR NZ,copy
+
+        ; add extra between second and tail, before printing
+
+        LD HL,first
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,[HL+]
+        ADD A,'0'
+        CALL putc       ; prints each value
+        LD A,[HL+]
+        LD H,[HL]
+        LD L,A
+        JR show
+done:   HALT
+start:
+num_a:  DB 2
+        DW second
+num_b:  DB 5
+        DW tail
+num_c:  DB 9
+        DW 0
+num_new:DB 4
+        DW 0
+
+${PUTC}
+
+SECTION "vars", WRAM0
+first:  DS 3
+second: DS 3
+tail:   DS 3
+extra:  DS 3
+`,
+    hints: hints(
+      ['Two addresses change. Set the one inside extra first.', 'Copy the next address held in second into extra, then point second at extra.'],
+      'Point the new item onwards, then point the list at it.',
+      `DEF NEXT EQU 1
+        LD HL,start     ; copy the list to work RAM
+        LD DE,first
+        LD B,12
+copy:   LD A,[HL+]
+        LD [DE],A
+        INC DE
+        DEC B
+        JR NZ,copy
+        LD A,[second+NEXT]
+        LD [extra+NEXT],A
+        LD A,[second+NEXT+1]
+        LD [extra+NEXT+1],A
+        LD A,LOW(extra)
+        LD [second+NEXT],A
+        LD A,HIGH(extra)
+        LD [second+NEXT+1],A
+        LD HL,first
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,[HL+]
+        ADD A,'0'
+        CALL putc       ; prints each value
+        LD A,[HL+]
+        LD H,[HL]
+        LD L,A
+        JR show
+done:   HALT
+start:
+num_a:  DB 2
+        DW second
+num_b:  DB 5
+        DW tail
+num_c:  DB 9
+        DW 0
+num_new:DB 4
+        DW 0
+
+${PUTC}
+
+SECTION "vars", WRAM0
+first:  DS 3
+second: DS 3
+tail:   DS 3
+extra:  DS 3`,
+    ),
+    tests: [
+      { name: '2, 5, 4, 9', expect: { output: '2549' } },
+      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_new: [3], num_c: [4] } }, expect: { output: '1234' } },
+    ],
+  },
+  {
+    id: 'list-remove',
+    title: 'Removing from a linked list',
+    module: 'Data structures',
+    intro: 'To remove an item, make the one before it point past it.',
+    content: [
+      { type: 'text', text: 'Removing an item moves nothing either. You make the item before it skip past it. The list must be in work RAM, as ROM cannot be changed, so the code copies it there first.' },
+      {
+        type: 'table',
+        head: ['Item', 'Next address before', 'Next address after'],
+        rows: [
+          ['`first`', '`second`', '`tail`'],
+          ['`second`', '`tail`', '`tail`, but never reached'],
+          ['`tail`', '`0`', '`0`'],
+        ],
+      },
+      { type: 'text', text: '1. Find the item before the one to remove. Here that is `first`.\n2. Copy the low half from `second+NEXT` to `first+NEXT`, using A.\n3. Copy the high half from `second+NEXT+1` in the same way, as an address has two halves.' },
+      { type: 'text', text: 'The removed item is still in memory, but nothing leads to it. Its 3 bytes are free for a new item.' },
+      {
+        type: 'code',
+        code: `DEF NEXT EQU 1
+        LD HL,start     ; copy the list to work RAM
+        LD DE,first
+        LD B,9
+copy:   LD A,[HL+]
+        LD [DE],A
+        INC DE
+        DEC B
+        JR NZ,copy
+        LD A,[second+NEXT]
+        LD [first+NEXT],A
+        LD A,[second+NEXT+1]
+        LD [first+NEXT+1],A
+        LD HL,first
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,[HL+]
+        ADD A,'0'
+        CALL putc       ; prints each value
+        LD A,[HL+]
+        LD H,[HL]
+        LD L,A
+        JR show
+done:   HALT
+start:
+        DB 7
+        DW second
+        DB 8
+        DW tail
+        DB 9
+        DW 0
+
+${PUTC}
+
+SECTION "vars", WRAM0
+first:  DS 3
+second: DS 3
+tail:   DS 3`,
+        prints: '79',
+      },
+      { type: 'tip', text: 'Removing the first item is different: nothing is before it, so you change where the list starts.' },
+    ],
+    task: ['Name the offset `NEXT` (1) with `DEF` and `EQU`.', 'The list in work RAM is `first`, `second`, `third` and `tail`, holding 2, 5, 6 and 9.', 'Remove `third` from the list. The code below prints the list, which should show `259`.'],
+    starterCode: `DEF NEXT EQU 1
+        LD HL,start     ; copy the list to work RAM
+        LD DE,first
+        LD B,12
+copy:   LD A,[HL+]
+        LD [DE],A
+        INC DE
+        DEC B
+        JR NZ,copy
+
+        ; remove third, before the list is printed
+
+        LD HL,first
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,[HL+]
+        ADD A,'0'
+        CALL putc       ; prints each value
+        LD A,[HL+]
+        LD H,[HL]
+        LD L,A
+        JR show
+done:   HALT
+start:
+num_a:  DB 2
+        DW second
+num_b:  DB 5
+        DW third
+num_c:  DB 6
+        DW tail
+num_d:  DB 9
+        DW 0
+
+${PUTC}
+
+SECTION "vars", WRAM0
+first:  DS 3
+second: DS 3
+third:  DS 3
+tail:   DS 3
+`,
+    hints: hints(
+      ['Which item is just before third? Its address is the one to change.', 'Copy the next address held in third into second.'],
+      'Make second point where third pointed.',
+      `DEF NEXT EQU 1
+        LD HL,start     ; copy the list to work RAM
+        LD DE,first
+        LD B,12
+copy:   LD A,[HL+]
+        LD [DE],A
+        INC DE
+        DEC B
+        JR NZ,copy
+        LD A,[third+NEXT]
+        LD [second+NEXT],A
+        LD A,[third+NEXT+1]
+        LD [second+NEXT+1],A
+        LD HL,first
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,[HL+]
+        ADD A,'0'
+        CALL putc       ; prints each value
+        LD A,[HL+]
+        LD H,[HL]
+        LD L,A
+        JR show
+done:   HALT
+start:
+num_a:  DB 2
+        DW second
+num_b:  DB 5
+        DW third
+num_c:  DB 6
+        DW tail
+num_d:  DB 9
+        DW 0
+
+${PUTC}
+
+SECTION "vars", WRAM0
+first:  DS 3
+second: DS 3
+third:  DS 3
+tail:   DS 3`,
+    ),
+    tests: [
+      { name: '2, 5, 9', expect: { output: '259' } },
+      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3], num_d: [4] } }, expect: { output: '124' } },
     ],
   },
 ]

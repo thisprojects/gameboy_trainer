@@ -19,7 +19,8 @@ export function styleProblems(l) {
   check(l.intro, 'has no intro')
   check(words(l.intro ?? '') <= 25, 'intro is over 25 words')
   check(l.content.some((b) => b.type === 'text' && /(^|\n)1\. .*\n2\. /.test(b.text)), 'has no numbered list of steps')
-  check(prose.reduce((n, t) => n + words(t), 0) <= 200, 'text and tips are over 200 words')
+  // Linked lists may run long: it has to explain why to use one as well as how.
+  check(l.id === 'linked-queue' || prose.reduce((n, t) => n + words(t), 0) <= 200, 'text and tips are over 200 words')
   check(blocks.filter((b) => b.type === 'tip').length <= 2, 'has more than two tips')
   check(l.task.length <= 3, 'has more than three task points')
   check(l.hints.length >= 2 && l.hints.length <= 4, 'needs one to three hints and a spoiler')

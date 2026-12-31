@@ -800,24 +800,23 @@ stock:  DB 1,5,100
 `,
     uses: ['jump-tables', 'inc-dec'],
     hints: [
-      { title: 'Hint 1', body: 'Each direction can have its own few lines of code.' },
-      { title: 'Hint 2', body: 'A table of their addresses lets A choose one. Each address is 2 bytes.' },
+      { title: 'Hint 1', body: 'Write four short pieces of code, one for each direction, each ending in HALT. Make a table with one JP to each of them.' },
+      { title: 'Hint 2', body: 'Each JP is 3 bytes long, so add the direction to the table address three times. Then jump to the address you get.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
-        body: 'Look up the address and jump to it.',
+        body: 'Jump into a table of four JP instructions.',
         code: `        LD E,A
         LD D,0
         LD HL,table
         ADD HL,DE
-        ADD HL,DE       ; two bytes for each entry
-        LD E,[HL]
-        INC HL
-        LD D,[HL]
-        LD H,D
-        LD L,E
+        ADD HL,DE
+        ADD HL,DE       ; each JP is 3 bytes
         JP HL
-table:  DW up,down,left,right
+table:  JP up
+        JP down
+        JP left
+        JP right
 up:     DEC C
         HALT
 down:   INC C
