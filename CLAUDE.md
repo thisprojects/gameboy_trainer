@@ -44,6 +44,13 @@ Readability comes first: a beginner reading a lesson once, top to bottom, must u
 - The task is as simple as the example: the same technique with one small change. The learner is a beginner, so add no extra steps and no new topics.
 - Tasks must differ slightly from the examples: use different label and variable names, different values and different constants or amounts, not those of the worked example. The technique stays the same.
 - The task must not be passed by copying the example. Change something the learner has to think about, and check that the example code fails the tests.
+- **Explain the task properly.** The learner must be able to do it from the task points alone, without guessing or opening a hint. Each point says what to make or change, and gives every name and value it needs:
+  - every constant: its name, its value and how to define it;
+  - every label: its name, what it holds and in what order, and what each value means;
+  - every field or variable changed: by name, not only by position ("the second field"), with the amount.
+- Examples of task points that had to be rewritten:
+  - Records. Before: "Make `player` holding 100, 5 and 20." / "Take 1 from the second field." / "Add 10 to the third field." This named no constants, did not say what the values meant and copied the example's `player`. After: "Name the offsets `LIVES`, `KEYS` and `COINS` (0, 1 and 2) with `DEF` and `EQU`." / "Make `hero` holding 3, 6 and 40: lives, keys and coins." / "Take 1 from the `KEYS` field and add 15 to the `COINS` field." (In this trainer `hero` already holds values, so the second point says that instead.)
+  - Fields by name. Before: "Make `point` holding 3, 4 and 0." / "Set the third field to the sum of the first two." / "Then double the second field." After: "Name the offsets `XPOS`, `YPOS` and `TOTAL` (0, 1 and 2) with `DEF` and `EQU`." / "Make `point` holding 3, 4 and 0: x, y and total." / "Set the `TOTAL` field to x plus y. Then double the y field." The solution then uses the names, such as `[point+XPOS]`, not bare numbers. (In this trainer `point` already holds values.)
 - At most three task points. State every input, output, limit and label name the tests rely on.
 - One to three hints, each more concrete than the last, then the spoiler.
 - Tests include the edge cases the lesson warns about (zero, one item, the limit of a comparison).
