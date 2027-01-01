@@ -721,24 +721,27 @@ case2:  LD B,30
       },
       { type: 'text', text: 'The price is 2 extra bytes for each item, and you cannot go straight to the fifth one. So use a normal list if it is short or rarely changes. Use a linked list when items are often added or removed.' },
       { type: 'text', text: 'Items can be anywhere in memory, so each says where the next is. An item is 3 bytes: a value, then the 2-byte address of the next item. The last item is the tail, with a next address of 0.' },
+      { type: 'text', text: 'You also need to know where the list starts. The first item is labelled `first`, and that label stands for its address.' },
       { type: 'text', text: 'You load it one byte at a time: low half first, then high half. `DW` ("define word") makes that address.' },
       {
         type: 'table',
         head: ['Address', 'Holds', 'What it is'],
         rows: [
-          ['`$0163`', '`7`', 'value of the first item'],
+          ['`$0163`', '`7`', 'value of `first`'],
           ['`$0164`', '`$66`', 'low half of the next address'],
           ['`$0165`', '`$01`', 'high half of the next address'],
           ['`$0166`', '`8`', 'value of the tail'],
           ['`$0167` and `$0168`', '`0` and `0`', 'no next item'],
         ],
       },
-      { type: 'text', text: '1. Point HL at the first item with `LD HL,first`, so HL marks where you are.\n2. Stop if HL is 0. `LD A,H` then `OR L` gives 0 only if both halves are 0.\n3. Read the value with `LD A,[HL+]`. The `+` then moves HL on to the low half.\n4. Keep the low half in A with `LD A,[HL+]`, which moves HL on to the high half.\n5. Put the high half straight into H with `LD H,[HL]`.\n6. Copy the low half into L with `LD L,A`. HL now marks the next item.' },
+      { type: 'text', text: '1. Put the address of `first` into HL with `LD HL,first`, so that the value of `first` can be read.\n2. Stop if HL is 0. `LD A,H` then `OR L` gives 0 only if both halves are 0.\n3. Read the value into A with `LD A,[HL+]`. HL holds the address of the item, and the value is its first byte. The `+` then moves HL on to the low half.\n4. Keep the low half in A with `LD A,[HL+]`, which moves HL on to the high half.\n5. Put the high half straight into H with `LD H,[HL]`.\n6. Copy the low half into L with `LD L,A`. HL now holds the address of the next item, so jump back to step 2.' },
       { type: 'text', text: 'Why not load the low half into L at once? HL would move to `$0166`, and you could not find the high half.' },
       {
         type: 'table',
         head: ['After', 'HL', 'A', 'Meaning'],
         rows: [
+          ['`LD HL,first`', '`$0163`', 'not set yet', 'HL has the address of `first`'],
+          ['`LD A,[HL+]`', '`$0164`', '`7`', 'the value of `first` is read'],
           ['`LD A,[HL+]`', '`$0165`', '`$66`', 'low half saved'],
           ['`LD H,[HL]`', '`$0165`', '`$66`', 'H is $01'],
           ['`LD L,A`', '`$0166`', '`$66`', 'on the tail'],
@@ -746,11 +749,11 @@ case2:  LD B,30
       },
       {
         type: 'code',
-        code: withPutc(`        LD HL,first
+        code: withPutc(`        LD HL,first     ; HL = the address of first
 next:   LD A,H
         OR L            ; is the address 0?
         JR Z,done
-        LD A,[HL+]      ; this item's value
+        LD A,[HL+]      ; the value at the address in HL
         ADD A,'0'
         CALL putc       ; prints 7, then 8
         LD A,[HL+]      ; low byte of the next address
@@ -769,14 +772,11 @@ tail:   DB 8
     starterCode: `        ; add up the list, leaving the sum in B
 
         HALT
-first:
-num_a:  DB 7
+first:  DB 7
         DW second
-second:
-num_b:  DB 8
+second: DB 8
         DW tail
-tail:
-num_c:  DB 9
+tail:   DB 9
         DW 0
 `,
     hints: hints(
@@ -795,19 +795,16 @@ next:   LD A,H
         LD L,A          ; HL = the next item
         JR next
 done:   HALT
-first:
-num_a:  DB 7
+first:  DB 7
         DW second
-second:
-num_b:  DB 8
+second: DB 8
         DW tail
-tail:
-num_c:  DB 9
+tail:   DB 9
         DW 0`,
     ),
     tests: [
       { name: '7 + 8 + 9', expect: { registers: { B: 24 } } },
-      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3] } }, expect: { registers: { B: 6 } } },
+      { name: 'other values', setup: { memory: { first: [1], second: [2], tail: [3] } }, expect: { registers: { B: 6 } } },
     ],
   },
   {
@@ -827,6 +824,8 @@ num_c:  DB 9
         ],
       },
       { type: 'text', text: '1. Name the place of the next address `NEXT`, which is 1, after the value byte.\n2. Copy where `first` points into the new item, one half at a time, using A.\n3. Then point `first` at the new item. `LOW(extra)` and `HIGH(extra)` give the two halves of its address.' },
+      { type: 'text', text: 'Why `first+NEXT` and not `INC HL`? You know which item you want before the program runs, so the assembler can work out the address.' },
+      { type: 'text', text: 'The printing loop cannot do this. Its item changes on every pass, so its address is only in HL. There you step along with `[HL+]`.' },
       { type: 'text', text: 'The order matters. `first` holds the only note of where the rest of the list is. Overwrite it too soon and the new item would copy its own address, so it points at itself.' },
       {
         type: 'code',
@@ -903,13 +902,13 @@ show:   LD A,H
         JR show
 done:   HALT
 start:
-num_a:  DB 2
+        DB 2
         DW second
-num_b:  DB 5
+        DB 5
         DW tail
-num_c:  DB 9
+        DB 9
         DW 0
-num_new:DB 4
+        DB 4
         DW 0
 
 ${PUTC}
@@ -953,13 +952,13 @@ show:   LD A,H
         JR show
 done:   HALT
 start:
-num_a:  DB 2
+        DB 2
         DW second
-num_b:  DB 5
+        DB 5
         DW tail
-num_c:  DB 9
+        DB 9
         DW 0
-num_new:DB 4
+        DB 4
         DW 0
 
 ${PUTC}
@@ -972,7 +971,7 @@ extra:  DS 3`,
     ),
     tests: [
       { name: '2, 5, 4, 9', expect: { output: '2549' } },
-      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_new: [3], num_c: [4] } }, expect: { output: '1234' } },
+      { name: 'other values', setup: { memory: { start: [1, 0x03, 0xC0, 2, 0x06, 0xC0, 4, 0, 0, 3, 0, 0] } }, expect: { output: '1234' } },
     ],
   },
   {
@@ -1064,13 +1063,13 @@ show:   LD A,H
         JR show
 done:   HALT
 start:
-num_a:  DB 2
+        DB 2
         DW second
-num_b:  DB 5
+        DB 5
         DW third
-num_c:  DB 6
+        DB 6
         DW tail
-num_d:  DB 9
+        DB 9
         DW 0
 
 ${PUTC}
@@ -1110,13 +1109,13 @@ show:   LD A,H
         JR show
 done:   HALT
 start:
-num_a:  DB 2
+        DB 2
         DW second
-num_b:  DB 5
+        DB 5
         DW third
-num_c:  DB 6
+        DB 6
         DW tail
-num_d:  DB 9
+        DB 9
         DW 0
 
 ${PUTC}
@@ -1129,7 +1128,7 @@ tail:   DS 3`,
     ),
     tests: [
       { name: '2, 5, 9', expect: { output: '259' } },
-      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3], num_d: [4] } }, expect: { output: '124' } },
+      { name: 'other values', setup: { memory: { start: [1, 0x03, 0xC0, 2, 0x06, 0xC0, 3, 0x09, 0xC0, 4, 0, 0] } }, expect: { output: '124' } },
     ],
   },
 ]
